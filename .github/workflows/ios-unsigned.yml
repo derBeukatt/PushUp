@@ -1,3 +1,4 @@
+
 name: Build Unsigned iOS App
 
 on:
@@ -10,6 +11,7 @@ concurrency:
 jobs:
   build-ios:
     runs-on: macos-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
@@ -20,17 +22,43 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Show build environment
+        run: |
+          sw_vers
+          xcodebuild -version
+          xcode-select -p
+          swift --version
+          flutter --version
+
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Build unsigned iOS app
-        run: flutter build ios --release --no-codesign
+      - name: Resolve iOS packages
+        run: |
+          xcodebuild -resolvePackageDependencies \
+            -project ios/Runner.xcodeproj \
+            -scheme Runner
+
+      - name: Build unsigned iOS App
+        run: flutter build ios --release --no-codesign -v
+
+      - name: Inspect ML Kit resources
+        run: |
+          echo "Checking ML Kit resource bundles..."
+          find build/ios/iphoneos/Runner.app \
+            -name '*Resources.bundle' -print
+
+          echo "Checking embedded frameworks..."
+          find build/ios/iphoneos/Runner.app/Frameworks \
+            -maxdepth 1 -name '*.framework' -print
 
       - name: Package Runner.app into Payload zip
         run: |
           mkdir -p build/ios/ipa_unsigned/Payload
-          cp -r build/ios/Release-iphoneos/Runner.app build/ios/ipa_unsigned/Payload/
-          cd build/ios/ipa_unsigned && zip -r ../unsigned-app.ipa Payload
+          cp -r build/ios/iphoneos/Runner.app \
+            build/ios/ipa_unsigned/Payload/
+          cd build/ios/ipa_unsigned
+          zip -r ../unsigned-app.ipa Payload
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
