@@ -217,14 +217,14 @@ class RepDetector {
       );
     }
 
-    // Auto-calibration: collect a few samples while the user holds the top
+    // Auto-calibration: collect samples while the user holds the top
     // position, then adopt the average as the baseline.
     if (_baseline == null) {
       final startedAt = _calibrationStartedAt ?? now;
       _calibrationStartedAt = startedAt;
       _calibrationSamples.add((faceMetric, now));
       final elapsed = now.difference(startedAt);
-      if (elapsed >= calibrationDuration && _calibrationSamples.length >= 3) {
+      if (elapsed >= calibrationDuration && _calibrationSamples.isNotEmpty) {
         _baseline =
             _calibrationSamples.map((e) => e.$1).reduce((a, b) => a + b) /
             _calibrationSamples.length;

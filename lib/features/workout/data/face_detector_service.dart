@@ -9,6 +9,9 @@ abstract class FaceDetectorService {
   /// Initialize the ML model.
   Future<void> initialize();
 
+  /// Configure image rotation for the active camera.
+  void configureForCamera(CameraDescription camera);
+
   /// Release native resources.
   Future<void> dispose();
 
@@ -21,19 +24,26 @@ class FaceDetectorServiceImpl implements FaceDetectorService {
   FaceDetectorServiceImpl();
 
   FaceDetector? _detector;
-  final InputImageRotation _rotation = InputImageRotation.rotation0deg;
+  InputImageRotation _rotation = InputImageRotation.rotation0deg;
 
   @override
   Future<void> initialize() async {
     _detector = FaceDetector(
       options: FaceDetectorOptions(
-        enableContours: true,
+        enableContours: false,
         enableClassification: false,
         enableLandmarks: false,
         minFaceSize: 0.1,
         performanceMode: FaceDetectorMode.fast,
       ),
     );
+  }
+
+  @override
+  void configureForCamera(CameraDescription camera) {
+    _rotation =
+        InputImageRotationValue.fromRawValue(camera.sensorOrientation) ??
+        InputImageRotation.rotation0deg;
   }
 
   @override
@@ -50,44 +60,47 @@ class FaceDetectorServiceImpl implements FaceDetectorService {
     }
 
     final inputImage = _toInputImage(image);
+    if (inputImage == null) return const [];
     return detector.processImage(inputImage);
   }
 
-  InputImage _toInputImage(CameraImage image) {
-    final inputImage = InputImage.fromBytes(
-      bytes: _concatenatePlanes(image.planes),
+  InputImage? _toInputImage(CameraImage image) {
+    final format = _formatFromCameraPlugin(image.format.group);
+    if (format == null) return null;
+
+    final bytes = _concatenatePlanes(image.planes);
+    return InputImage.fromBytes(
+      bytes: bytes,
       metadata: InputImageMetadata(
         size: Size(image.width.toDouble(), image.height.toDouble()),
         rotation: _rotation,
-        format: _formatFromCameraPlugin(image.format.raw),
+        format: format,
         bytesPerRow: image.planes.first.bytesPerRow,
       ),
     );
-    return inputImage;
   }
 
-  /// Best-effort mapping from the camera plugin's raw format code to an
-  /// ML Kit input format. Camera hardware differs between Android and iOS,
-  /// so the real app should tune this per platform.
-  InputImageFormat _formatFromCameraPlugin(int raw) {
-    switch (raw) {
-      case 35: // ImageFormat.YUV_420_888 (common on Android)
-        return InputImageFormat.yuv_420_888;
-      case 17: // ImageFormat.NV21
+  /// Map the camera plugin's image format group to ML Kit's input format.
+  InputImageFormat? _formatFromCameraPlugin(ImageFormatGroup group) {
+    switch (group) {
+      case ImageFormatGroup.nv21:
         return InputImageFormat.nv21;
-      case 842094169: // ImageFormat.YV12
-        return InputImageFormat.yv12;
-      default:
+      case ImageFormatGroup.yuv420:
         return InputImageFormat.yuv_420_888;
+      case ImageFormatGroup.bgra8888:
+        return InputImageFormat.bgra8888;
+      case ImageFormatGroup.jpeg:
+      case ImageFormatGroup.unknown:
+        return null;
     }
   }
 
   Uint8List _concatenatePlanes(List<Plane> planes) {
-    final allBytes = <int>[];
+    final allBytes = WriteBuffer();
     for (final plane in planes) {
-      allBytes.addAll(plane.bytes);
+      allBytes.putUint8List(plane.bytes);
     }
-    return Uint8List.fromList(allBytes);
+    return allBytes.done().buffer.asUint8List();
   }
 }
 
@@ -95,6 +108,9 @@ class FaceDetectorServiceImpl implements FaceDetectorService {
 class FakeFaceDetectorService implements FaceDetectorService {
   @override
   Future<void> initialize() async {}
+
+  @override
+  void configureForCamera(CameraDescription camera) {}
 
   @override
   Future<void> dispose() async {}

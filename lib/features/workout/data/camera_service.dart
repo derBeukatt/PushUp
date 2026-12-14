@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:camera/camera.dart';
 
@@ -59,24 +60,38 @@ class CameraServiceImpl implements CameraService {
       front,
       ResolutionPreset.medium,
       enableAudio: false,
+      imageFormatGroup: Platform.isAndroid
+          ? ImageFormatGroup.nv21
+          : ImageFormatGroup.bgra8888,
     );
     await _controller!.initialize();
 
     _frameController = StreamController<CameraImage>.broadcast();
     _controller!.startImageStream((CameraImage image) {
-      if (!_paused && _frameController!.hasListener) {
-        _frameController!.add(image);
+      final fc = _frameController;
+      if (!_paused && fc != null && !fc.isClosed && fc.hasListener) {
+        fc.add(image);
       }
     });
   }
 
   @override
   Future<void> dispose() async {
-    await _controller?.stopImageStream();
-    await _controller?.dispose();
+    final controller = _controller;
     _controller = null;
-    await _frameController?.close();
+    if (controller != null) {
+      try {
+        if (controller.value.isStreamingImages) {
+          await controller.stopImageStream();
+        }
+      } catch (_) {
+        // Best-effort; the controller may already be stopping.
+      }
+      await controller.dispose();
+    }
+    final frameController = _frameController;
     _frameController = null;
+    await frameController?.close();
     _paused = false;
   }
 
@@ -95,6 +110,7 @@ class CameraServiceImpl implements CameraService {
       orElse: () => current,
     );
     await dispose();
+    _frameController = StreamController<CameraImage>.broadcast();
     _controller = CameraController(
       next,
       ResolutionPreset.medium,
@@ -102,8 +118,9 @@ class CameraServiceImpl implements CameraService {
     );
     await _controller!.initialize();
     _controller!.startImageStream((CameraImage image) {
-      if (!_paused && _frameController!.hasListener) {
-        _frameController!.add(image);
+      final fc = _frameController;
+      if (!_paused && fc != null && !fc.isClosed && fc.hasListener) {
+        fc.add(image);
       }
     });
   }

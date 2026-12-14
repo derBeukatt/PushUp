@@ -207,14 +207,33 @@ class _CameraView extends StatelessWidget {
       );
     }
 
-    return Stack(
-      children: [
-        CameraPreview(controller!),
-        // Face detection overlay (bounding box drawn by ML Kit results).
-        // The bounding box is not wired to live detections in this milestone;
-        // the placeholder keeps the layout reserved for the next polish pass.
-        const _FaceOverlayPlaceholder(),
-      ],
+    final previewSize = controller!.value.previewSize;
+    return ColoredBox(
+      color: Colors.black,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (previewSize != null)
+            ClipRect(
+              child: FittedBox(
+                fit: BoxFit.cover,
+                child: SizedBox(
+                  // previewSize is reported in landscape sensor dimensions;
+                  // swap for portrait display so the preview fills the frame.
+                  width: previewSize.height,
+                  height: previewSize.width,
+                  child: CameraPreview(controller!),
+                ),
+              ),
+            )
+          else
+            Center(child: CameraPreview(controller!)),
+          // Face detection overlay (bounding box drawn by ML Kit results).
+          // The bounding box is not wired to live detections in this milestone;
+          // the placeholder keeps the layout reserved for the next polish pass.
+          const _FaceOverlayPlaceholder(),
+        ],
+      ),
     );
   }
 }

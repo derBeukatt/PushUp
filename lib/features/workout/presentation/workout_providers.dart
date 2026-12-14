@@ -181,6 +181,10 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
     try {
       await cameraService.initialize();
       await faceDetector.initialize();
+      final description = cameraService.controller?.description;
+      if (description != null) {
+        faceDetector.configureForCamera(description);
+      }
     } catch (error) {
       state = state.copyWith(error: error.toString(), isSessionActive: false);
       return;
@@ -205,22 +209,34 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
       sessionStartedAt: DateTime.now(),
     );
 
+    var processingFrame = false;
     _frameSubscription = cameraService.frameStream.listen(
       (CameraImage image) async {
-        final faces = await faceDetector.detect(image);
-        final now = DateTime.now();
-        final faceMetric = faces.isNotEmpty ? _faceArea(faces.first) : null;
+        if (processingFrame || !state.isSessionActive || state.isPaused) return;
+        processingFrame = true;
+        try {
+          final faces = await faceDetector.detect(image);
+          final now = DateTime.now();
+          final faceMetric = faces.isNotEmpty ? _faceArea(faces.first) : null;
 
-        final result = state.detector.detect(faceMetric: faceMetric, now: now);
+          final result = state.detector.detect(faceMetric: faceMetric, now: now);
 
-        state = state.copyWith(
-          result: result,
-          status: result.status,
-          repCount: result.repCount,
-          phase: result.phase,
-          baseline: result.baseline,
-          lastUpdate: now,
-        );
+          state = state.copyWith(
+            result: result,
+            status: result.status,
+            repCount: result.repCount,
+            phase: result.phase,
+            baseline: result.baseline,
+            lastUpdate: now,
+            error: null,
+          );
+        } catch (error) {
+          // Keep the session alive but surface the detection error; otherwise
+          // a bad frame format/rotation would silently stall calibration.
+          state = state.copyWith(error: error.toString());
+        } finally {
+          processingFrame = false;
+        }
       },
       onError: (Object error, StackTrace stack) {
         state = state.copyWith(error: error.toString());
