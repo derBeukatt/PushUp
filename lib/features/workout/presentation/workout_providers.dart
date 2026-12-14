@@ -173,7 +173,7 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
 
   /// Start the camera and detection pipeline for a new session.
   Future<void> startSession() async {
-    _stopDetection();
+    await _stopDetection();
 
     final cameraService = ref.read(cameraServiceProvider);
     final faceDetector = ref.read(faceDetectorServiceProvider);
@@ -246,7 +246,7 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
 
   /// Stop detection and release the camera.
   Future<void> stopSession() async {
-    _stopDetection();
+    await _stopDetection();
     state = state.copyWith(
       isSessionActive: false,
       status: DetectorStatus.paused,
@@ -272,11 +272,11 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
     return true;
   }
 
-  void _stopDetection() {
-    _frameSubscription?.cancel();
+  Future<void> _stopDetection() async {
+    await _frameSubscription?.cancel();
     _frameSubscription = null;
-    _cameraService?.dispose();
-    _faceDetector?.dispose();
+    await _cameraService?.dispose();
+    await _faceDetector?.dispose();
     _cameraService = null;
     _faceDetector = null;
   }
