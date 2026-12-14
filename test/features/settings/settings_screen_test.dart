@@ -1,0 +1,50 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:pushup_tracker/app/theme/theme_mode_provider.dart';
+import 'package:pushup_tracker/data/repositories/workout_repository_provider.dart';
+import 'package:pushup_tracker/domain/models/goal_targets.dart';
+import 'package:pushup_tracker/features/workout/domain/rep_detector.dart';
+import 'package:pushup_tracker/features/settings/presentation/settings_providers.dart';
+import 'package:pushup_tracker/features/settings/presentation/settings_screen.dart';
+
+void main() {
+  testWidgets('shows persisted settings values', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          themeModeProvider.overrideWith(ThemeModeNotifier.new),
+          goalsProvider.overrideWith(
+            (ref) =>
+                Stream.value(GoalTargets(daily: 42, weekly: 210, monthly: 900)),
+          ),
+          vacationPeriodsProvider.overrideWith((ref) => Stream.value(const [])),
+          savedSensitivityProvider.overrideWith(
+            () => SavedValueNotifier<RepSensitivity>(RepSensitivity.strict),
+          ),
+          savedRestSecondsProvider.overrideWith(
+            () => SavedValueNotifier<int>(75),
+          ),
+          hapticsEnabledProvider.overrideWith(
+            () => SavedValueNotifier<bool>(false),
+          ),
+        ],
+        child: const MaterialApp(home: Scaffold(body: SettingsScreen())),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('42'), findsOneWidget);
+    expect(find.text('01:15', skipOffstage: false), findsOneWidget);
+    expect(find.text('strict', skipOffstage: false), findsOneWidget);
+    expect(
+      find.text('Vacation & sickness mode', skipOffstage: false),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Haptics on timer finish', skipOffstage: false),
+      findsOneWidget,
+    );
+  });
+}

@@ -1,0 +1,90 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../app/theme/theme_mode_provider.dart';
+import '../../../data/repositories/workout_repository_provider.dart';
+import '../../workout/domain/rep_detector.dart';
+
+/// Preference keys stored in Drift `app_settings`.
+abstract final class PrefKeys {
+  static const themeMode = 'theme_mode';
+  static const sensitivity = 'detection_sensitivity';
+  static const restSeconds = 'rest_seconds';
+  static const haptics = 'haptics_enabled';
+
+  static const defaultRestSeconds = 60;
+  static const defaultHaptics = true;
+}
+
+/// Loads persisted preferences once and applies them to the in-memory
+/// session-only providers. Called from the bootstrap provider.
+final settingsBootstrapProvider = FutureProvider<void>((ref) async {
+  final repo = ref.watch(workoutRepositoryProvider);
+
+  final theme = await repo.getSetting(PrefKeys.themeMode);
+  if (theme != null) {
+    ref.read(themeModeProvider.notifier).setMode(parseThemeMode(theme));
+  }
+
+  final sensitivity = await repo.getSetting(PrefKeys.sensitivity);
+  if (sensitivity != null) {
+    ref
+        .read(savedSensitivityProvider.notifier)
+        .set(parseSensitivity(sensitivity));
+  }
+
+  final rest = await repo.getSetting(PrefKeys.restSeconds);
+  if (rest != null) {
+    ref.read(savedRestSecondsProvider.notifier).set(parseRestSeconds(rest));
+  }
+
+  final haptics = await repo.getSetting(PrefKeys.haptics);
+  if (haptics != null) {
+    ref.read(hapticsEnabledProvider.notifier).set(haptics == 'true');
+  }
+});
+
+/// Persisted sensitivity selection. Applied to new sessions.
+final savedSensitivityProvider =
+    NotifierProvider<SavedValueNotifier<RepSensitivity>, RepSensitivity>(
+      () => SavedValueNotifier<RepSensitivity>(RepSensitivity.normal),
+    );
+
+/// Persisted rest-timer duration (seconds, >= 15).
+final savedRestSecondsProvider = NotifierProvider<SavedValueNotifier<int>, int>(
+  () => SavedValueNotifier<int>(PrefKeys.defaultRestSeconds),
+);
+
+/// Haptics/alert preference for timer completion.
+final hapticsEnabledProvider = NotifierProvider<SavedValueNotifier<bool>, bool>(
+  () => SavedValueNotifier<bool>(PrefKeys.defaultHaptics),
+);
+
+class SavedValueNotifier<T> extends Notifier<T> {
+  SavedValueNotifier(this._initial);
+  final T _initial;
+
+  @override
+  T build() => _initial;
+
+  void set(T value) => state = value;
+}
+
+RepSensitivity parseSensitivity(String value) {
+  return RepSensitivity.values.firstWhere(
+    (s) => s.name == value,
+    orElse: () => RepSensitivity.normal,
+  );
+}
+
+ThemeMode parseThemeMode(String value) {
+  return ThemeMode.values.firstWhere(
+    (m) => m.name == value,
+    orElse: () => ThemeMode.system,
+  );
+}
+
+int parseRestSeconds(String value) {
+  final seconds = int.tryParse(value) ?? PrefKeys.defaultRestSeconds;
+  return seconds >= 15 ? seconds : PrefKeys.defaultRestSeconds;
+}

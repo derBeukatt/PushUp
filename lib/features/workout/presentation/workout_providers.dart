@@ -1,0 +1,357 @@
+import 'dart:async';
+
+import 'package:camera/camera.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
+import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
+
+import '../../../data/repositories/workout_repository_provider.dart';
+import '../../settings/presentation/settings_providers.dart';
+import '../domain/rep_detector.dart';
+import '../domain/rest_timer.dart';
+import '../data/camera_service.dart';
+import '../data/face_detector_service.dart';
+
+/// The camera abstraction used by the workout screen.
+final cameraServiceProvider = Provider<CameraService>((ref) {
+  return CameraServiceImpl();
+});
+
+/// The face-detection abstraction used by the workout screen.
+final faceDetectorServiceProvider = Provider<FaceDetectorService>((ref) {
+  return FaceDetectorServiceImpl();
+});
+
+/// Effective sensitivity used for a new session, seeded from saved setting.
+final workoutSensitivityProvider = StateProvider<RepSensitivity>((ref) {
+  return ref.watch(savedSensitivityProvider);
+});
+
+/// The rest timer shown between sets during an active workout.
+final restTimerProvider =
+    StateNotifierProvider<RestTimerNotifier, RestTimerStateData>(
+      RestTimerNotifier.new,
+    );
+
+class RestTimerNotifier extends StateNotifier<RestTimerStateData> {
+  RestTimerNotifier(this._ref)
+    : super(
+        RestTimerStateData(
+          timer: RestTimer(
+            duration: Duration(seconds: _ref.read(savedRestSecondsProvider)),
+          ),
+        ),
+      );
+
+  final Ref _ref;
+  Timer? _tickTimer;
+  bool _pausedDetectorForRest = false;
+
+  @override
+  void dispose() {
+    _tickTimer?.cancel();
+    super.dispose();
+  }
+
+  void start() {
+    final timer = state.timer..start(DateTime.now());
+    state = state.copyWith(timer: timer, expired: false);
+
+    // Detection must not count reps while the user is resting.
+    final detector = _ref.read(repDetectorProvider.notifier);
+    _pausedDetectorForRest = !_ref.read(repDetectorProvider).isPaused;
+    if (_pausedDetectorForRest) detector.setPaused(true);
+
+    _scheduleTick();
+  }
+
+  void cancel() {
+    _tickTimer?.cancel();
+    _tickTimer = null;
+    state = state.copyWith(timer: state.timer..cancel(), expired: false);
+    _resumeDetectorIfNeeded();
+  }
+
+  void adjustSeconds(int delta) {
+    final timer = state.timer..adjustSeconds(delta);
+    state = state.copyWith(timer: timer);
+  }
+
+  /// Advance the timer by one second for UI updates while running.
+  void tick(DateTime now) {
+    if (!state.timer.isRunning) return;
+    if (state.timer.isExpiredAt(now)) {
+      _tickTimer?.cancel();
+      _tickTimer = null;
+      state = state.copyWith(expired: true);
+      _resumeDetectorIfNeeded();
+      if (_ref.read(hapticsEnabledProvider)) {
+        unawaited(HapticFeedback.mediumImpact());
+      }
+      return;
+    }
+    state = state.copyWith(lastTick: now);
+  }
+
+  void _resumeDetectorIfNeeded() {
+    if (_pausedDetectorForRest) {
+      _ref.read(repDetectorProvider.notifier).setPaused(false);
+      _pausedDetectorForRest = false;
+    }
+  }
+
+  void _scheduleTick() {
+    _tickTimer?.cancel();
+    _tickTimer = null;
+    if (!state.timer.isRunning) return;
+    _tickTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      tick(DateTime.now());
+    });
+  }
+}
+
+class RestTimerStateData {
+  RestTimerStateData({
+    required this.timer,
+    this.lastTick,
+    this.expired = false,
+  });
+
+  final RestTimer timer;
+  final DateTime? lastTick;
+  final bool expired;
+
+  RestTimerStateData copyWith({
+    RestTimer? timer,
+    DateTime? lastTick,
+    bool? expired,
+  }) {
+    return RestTimerStateData(
+      timer: timer ?? this.timer,
+      lastTick: lastTick ?? this.lastTick,
+      expired: expired ?? this.expired,
+    );
+  }
+}
+
+/// The rep-detector state machine for the active workout session.
+final repDetectorProvider =
+    NotifierProvider<RepDetectorNotifier, RepDetectorState>(
+      RepDetectorNotifier.new,
+    );
+
+class RepDetectorNotifier extends Notifier<RepDetectorState> {
+  StreamSubscription<CameraImage>? _frameSubscription;
+  CameraService? _cameraService;
+  FaceDetectorService? _faceDetector;
+
+  @override
+  RepDetectorState build() {
+    ref.onDispose(() {
+      _frameSubscription?.cancel();
+      _frameSubscription = null;
+      // Camera/face-detector release is asynchronous; fire and forget here so
+      // the notifier can be torn down synchronously.
+      _cameraService?.dispose();
+      _faceDetector?.dispose();
+      _cameraService = null;
+      _faceDetector = null;
+    });
+
+    final sensitivity = ref.read(workoutSensitivityProvider);
+    return RepDetectorState(
+      detector: RepDetector(sensitivity: sensitivity),
+      result: RepDetectorResult(
+        repCount: 0,
+        phase: RepPhase.up,
+        status: DetectorStatus.calibrating,
+      ),
+      status: DetectorStatus.calibrating,
+    );
+  }
+
+  /// Start the camera and detection pipeline for a new session.
+  Future<void> startSession() async {
+    _stopDetection();
+
+    final cameraService = ref.read(cameraServiceProvider);
+    final faceDetector = ref.read(faceDetectorServiceProvider);
+
+    try {
+      await cameraService.initialize();
+      await faceDetector.initialize();
+    } catch (error) {
+      state = state.copyWith(error: error.toString(), isSessionActive: false);
+      return;
+    }
+
+    _cameraService = cameraService;
+    _faceDetector = faceDetector;
+
+    final detector = RepDetector(
+      sensitivity: ref.read(workoutSensitivityProvider),
+    );
+
+    state = RepDetectorState(
+      detector: detector,
+      result: RepDetectorResult(
+        repCount: 0,
+        phase: RepPhase.up,
+        status: DetectorStatus.calibrating,
+      ),
+      status: DetectorStatus.calibrating,
+      isSessionActive: true,
+      sessionStartedAt: DateTime.now(),
+    );
+
+    _frameSubscription = cameraService.frameStream.listen(
+      (CameraImage image) async {
+        final faces = await faceDetector.detect(image);
+        final now = DateTime.now();
+        final faceMetric = faces.isNotEmpty ? _faceArea(faces.first) : null;
+
+        final result = state.detector.detect(faceMetric: faceMetric, now: now);
+
+        state = state.copyWith(
+          result: result,
+          status: result.status,
+          repCount: result.repCount,
+          phase: result.phase,
+          baseline: result.baseline,
+          lastUpdate: now,
+        );
+      },
+      onError: (Object error, StackTrace stack) {
+        state = state.copyWith(error: error.toString());
+      },
+    );
+  }
+
+  /// Stop detection and release the camera.
+  Future<void> stopSession() async {
+    _stopDetection();
+    state = state.copyWith(
+      isSessionActive: false,
+      status: DetectorStatus.paused,
+    );
+  }
+
+  /// Finish the session and persist it if there is anything to save.
+  /// Returns true if a session was saved.
+  Future<bool> finishAndSave() async {
+    final startedAt = state.sessionStartedAt;
+    final reps = state.repCount;
+    final wasActive = state.isSessionActive;
+    await stopSession();
+    if (!wasActive || startedAt == null || reps <= 0) {
+      return false;
+    }
+    final repo = ref.read(workoutRepositoryProvider);
+    await repo.saveCompletedSession(
+      startedAt: startedAt,
+      endedAt: DateTime.now(),
+      repCount: reps,
+    );
+    return true;
+  }
+
+  void _stopDetection() {
+    _frameSubscription?.cancel();
+    _frameSubscription = null;
+    _cameraService?.dispose();
+    _faceDetector?.dispose();
+    _cameraService = null;
+    _faceDetector = null;
+  }
+
+  /// Manually adjust the displayed rep count (correction UI).
+  void adjustReps(int delta) {
+    final next = (state.repCount + delta).clamp(0, 10000);
+    state = state.copyWith(repCount: next);
+  }
+
+  /// Pause or resume detection without ending the session.
+  void setPaused(bool paused) {
+    state.detector.setPaused(paused);
+    state = state.copyWith(
+      status: paused ? DetectorStatus.paused : DetectorStatus.counting,
+      isPaused: paused,
+    );
+  }
+
+  /// Recalibrate the baseline face distance.
+  void recalibrate() {
+    state = state.copyWith(
+      detector: RepDetector(sensitivity: state.detector.sensitivity),
+      status: DetectorStatus.calibrating,
+      baseline: null,
+      repCount: 0,
+      phase: RepPhase.up,
+    );
+  }
+
+  double _faceArea(Face face) {
+    final box = face.boundingBox;
+    return box.width.toDouble() * box.height.toDouble();
+  }
+}
+
+/// Immutable snapshot of the rep-detector UI state.
+class RepDetectorState {
+  RepDetectorState({
+    required this.detector,
+    required this.result,
+    this.status = DetectorStatus.calibrating,
+    this.repCount = 0,
+    this.phase = RepPhase.up,
+    this.baseline,
+    this.isSessionActive = false,
+    this.isPaused = false,
+    this.sessionStartedAt,
+    this.lastUpdate,
+    this.error,
+  });
+
+  final RepDetector detector;
+  final DetectorStatus status;
+  final int repCount;
+  final RepPhase phase;
+  final double? baseline;
+  final bool isSessionActive;
+  final bool isPaused;
+  final DateTime? sessionStartedAt;
+  final DateTime? lastUpdate;
+  final String? error;
+
+  /// Last processed detection result (kept for the overlay progress).
+  final RepDetectorResult result;
+
+  RepDetectorState copyWith({
+    RepDetector? detector,
+    DetectorStatus? status,
+    int? repCount,
+    RepPhase? phase,
+    double? baseline,
+    bool? isSessionActive,
+    bool? isPaused,
+    DateTime? sessionStartedAt,
+    DateTime? lastUpdate,
+    String? error,
+    RepDetectorResult? result,
+  }) {
+    return RepDetectorState(
+      detector: detector ?? this.detector,
+      status: status ?? this.status,
+      repCount: repCount ?? this.repCount,
+      phase: phase ?? this.phase,
+      baseline: baseline ?? this.baseline,
+      isSessionActive: isSessionActive ?? this.isSessionActive,
+      isPaused: isPaused ?? this.isPaused,
+      sessionStartedAt: sessionStartedAt ?? this.sessionStartedAt,
+      lastUpdate: lastUpdate ?? this.lastUpdate,
+      error: error ?? this.error,
+      result: result ?? this.result,
+    );
+  }
+}

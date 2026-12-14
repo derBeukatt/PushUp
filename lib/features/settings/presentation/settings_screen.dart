@@ -1,0 +1,572 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../app/theme/theme_mode_provider.dart';
+import '../../../data/repositories/workout_repository_provider.dart';
+import '../../../domain/models/enums.dart';
+import '../../../domain/models/goal_targets.dart';
+import '../../../domain/models/local_date.dart';
+import '../../../domain/models/vacation_period.dart';
+import '../../../domain/services/vacation_calendar.dart';
+import '../../workout/domain/rep_detector.dart';
+import 'settings_providers.dart';
+
+class SettingsScreen extends ConsumerWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final themeMode = ref.watch(themeModeProvider);
+    final goalsAsync = ref.watch(goalsProvider);
+    final vacationsAsync = ref.watch(vacationPeriodsProvider);
+    final sensitivity = ref.watch(savedSensitivityProvider);
+    final restSeconds = ref.watch(savedRestSecondsProvider);
+    final haptics = ref.watch(hapticsEnabledProvider);
+    final today = LocalDate.fromDateTime(DateTime.now());
+
+    VacationPeriod? active;
+    for (final p in vacationsAsync.value ?? const []) {
+      if (p.covers(today)) {
+        active = p;
+        break;
+      }
+    }
+
+    return SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        children: [
+          Text('Settings', style: theme.textTheme.headlineMedium),
+          const SizedBox(height: 4),
+          Text(
+            'Tune goals, recovery and detection.',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 24),
+          _Section(
+            title: 'Appearance',
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: SegmentedButton<ThemeMode>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(
+                    value: ThemeMode.system,
+                    icon: Icon(Icons.brightness_auto_rounded, size: 18),
+                    label: Text('System'),
+                  ),
+                  ButtonSegment(
+                    value: ThemeMode.light,
+                    icon: Icon(Icons.light_mode_rounded, size: 18),
+                    label: Text('Light'),
+                  ),
+                  ButtonSegment(
+                    value: ThemeMode.dark,
+                    icon: Icon(Icons.dark_mode_rounded, size: 18),
+                    label: Text('Dark'),
+                  ),
+                ],
+                selected: {themeMode},
+                onSelectionChanged: (selection) async {
+                  final mode = selection.first;
+                  ref.read(themeModeProvider.notifier).setMode(mode);
+                  await ref
+                      .read(workoutRepositoryProvider)
+                      .saveSetting(PrefKeys.themeMode, mode.name);
+                },
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          _Section(
+            title: 'Goals & tracking',
+            child: goalsAsync.when(
+              loading: () => const Padding(
+                padding: EdgeInsets.all(20),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+              error: (e, _) => Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text('Could not load goals: $e'),
+              ),
+              data: (goals) => Column(
+                children: [
+                  _SettingTile(
+                    icon: Icons.today_rounded,
+                    title: 'Daily goal',
+                    subtitle: 'Push-ups to hit every day',
+                    trailing: _StatusPill(label: '${goals.daily}'),
+                    onTap: () =>
+                        _editGoals(context, ref, goals, field: GoalField.daily),
+                  ),
+                  const Divider(indent: 64),
+                  _SettingTile(
+                    icon: Icons.date_range_rounded,
+                    title: 'Weekly goal',
+                    subtitle: 'Push-ups across the week',
+                    trailing: _StatusPill(label: '${goals.weekly}'),
+                    onTap: () => _editGoals(
+                      context,
+                      ref,
+                      goals,
+                      field: GoalField.weekly,
+                    ),
+                  ),
+                  const Divider(indent: 64),
+                  _SettingTile(
+                    icon: Icons.calendar_month_rounded,
+                    title: 'Monthly goal',
+                    subtitle: 'Push-ups across the month',
+                    trailing: _StatusPill(label: '${goals.monthly}'),
+                    onTap: () => _editGoals(
+                      context,
+                      ref,
+                      goals,
+                      field: GoalField.monthly,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          _Section(
+            title: 'Recovery',
+            child: Column(
+              children: [
+                _SettingTile(
+                  icon: active == null
+                      ? Icons.flight_takeoff_rounded
+                      : Icons.beach_access_rounded,
+                  title: 'Vacation & sickness mode',
+                  subtitle: active == null
+                      ? 'Keep your streak safe while you are away'
+                      : '${active.mode.name} until ${active.endDate?.isoDate ?? 'turned off'}',
+                  trailing: _StatusPill(label: active == null ? 'Off' : 'On'),
+                  onTap: () => _manageVacation(context, ref, active),
+                ),
+                if (active != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(64, 0, 16, 14),
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        await ref
+                            .read(workoutRepositoryProvider)
+                            .endVacationPeriods(endDate: today);
+                        if (context.mounted) {
+                          _showMessage(
+                            context,
+                            'Vacation/sickness mode ended.',
+                          );
+                        }
+                      },
+                      icon: const Icon(Icons.stop_circle_outlined, size: 18),
+                      label: const Text('End today'),
+                    ),
+                  ),
+                if ((vacationsAsync.value ?? const []).isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(64, 0, 16, 14),
+                    child: Text(
+                      '${vacationsAsync.value!.length} saved period(s)',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          _Section(
+            title: 'Workout',
+            child: Column(
+              children: [
+                _SettingTile(
+                  icon: Icons.videocam_outlined,
+                  title: 'Camera detection',
+                  subtitle: 'On-device face distance tracking',
+                  trailing: const _StatusPill(label: 'On-device'),
+                ),
+                const Divider(indent: 64),
+                _SettingTile(
+                  icon: Icons.timer_outlined,
+                  title: 'Rest timer',
+                  subtitle: 'Default pause during a workout',
+                  trailing: _StatusPill(label: _formatSeconds(restSeconds)),
+                  onTap: () => _editRestSeconds(context, ref, restSeconds),
+                ),
+                const Divider(indent: 64),
+                _SettingTile(
+                  icon: Icons.tune_rounded,
+                  title: 'Detection sensitivity',
+                  subtitle: 'How strictly a rep is recognized',
+                  trailing: _StatusPill(label: sensitivity.name),
+                  onTap: () => _editSensitivity(context, ref, sensitivity),
+                ),
+                const Divider(indent: 64),
+                SwitchListTile(
+                  secondary: Icon(
+                    Icons.vibration_rounded,
+                    color: colors.onSurfaceVariant,
+                  ),
+                  title: Text(
+                    'Haptics on timer finish',
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  subtitle: Text(
+                    'Subtle alert when a rest timer completes',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                  value: haptics,
+                  onChanged: (value) async {
+                    ref.read(hapticsEnabledProvider.notifier).set(value);
+                    await ref
+                        .read(workoutRepositoryProvider)
+                        .saveSetting(PrefKeys.haptics, value.toString());
+                  },
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          const _Section(
+            title: 'About',
+            child: _SettingTile(
+              icon: Icons.info_outline_rounded,
+              title: 'PushUp Tracker',
+              subtitle: 'Automatic push-up tracking, built locally.',
+              trailing: _StatusPill(label: 'v1.0.0'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static String _formatSeconds(int seconds) {
+    return '${(seconds ~/ 60).toString().padLeft(2, '0')}:'
+        '${(seconds % 60).toString().padLeft(2, '0')}';
+  }
+
+  static Future<void> _editGoals(
+    BuildContext context,
+    WidgetRef ref,
+    GoalTargets goals, {
+    required GoalField field,
+  }) async {
+    final label = switch (field) {
+      GoalField.daily => 'Daily goal',
+      GoalField.weekly => 'Weekly goal',
+      GoalField.monthly => 'Monthly goal',
+    };
+    final current = switch (field) {
+      GoalField.daily => goals.daily,
+      GoalField.weekly => goals.weekly,
+      GoalField.monthly => goals.monthly,
+    };
+    final controller = TextEditingController(text: '$current');
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(label),
+        content: TextField(
+          controller: controller,
+          keyboardType: TextInputType.number,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'Push-ups'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    if (saved != true || !context.mounted) return;
+
+    final value = int.tryParse(controller.text.trim());
+    if (value == null || value < 1) {
+      _showMessage(context, 'Enter a goal of at least 1.');
+      return;
+    }
+    final next = switch (field) {
+      GoalField.daily => goals.copyWith(daily: value),
+      GoalField.weekly => goals.copyWith(weekly: value),
+      GoalField.monthly => goals.copyWith(monthly: value),
+    };
+    await ref.read(workoutRepositoryProvider).saveGoals(next);
+    if (context.mounted) _showMessage(context, '$label updated.');
+  }
+
+  static Future<void> _editRestSeconds(
+    BuildContext context,
+    WidgetRef ref,
+    int current,
+  ) async {
+    final controller = TextEditingController(text: '$current');
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Rest timer'),
+        content: TextField(
+          controller: controller,
+          keyboardType: TextInputType.number,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'Seconds (minimum 15)'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    if (saved != true || !context.mounted) return;
+    final value = int.tryParse(controller.text.trim()) ?? 0;
+    if (value < 15) {
+      _showMessage(context, 'Rest timer must be at least 15 seconds.');
+      return;
+    }
+    ref.read(savedRestSecondsProvider.notifier).set(value);
+    await ref
+        .read(workoutRepositoryProvider)
+        .saveSetting(PrefKeys.restSeconds, '$value');
+    if (context.mounted) _showMessage(context, 'Rest timer updated.');
+  }
+
+  static Future<void> _editSensitivity(
+    BuildContext context,
+    WidgetRef ref,
+    RepSensitivity current,
+  ) async {
+    final next = await showDialog<RepSensitivity>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Detection sensitivity'),
+        children: [
+          for (final option in RepSensitivity.values)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, option),
+              child: Text(option.name.toUpperCase()),
+            ),
+        ],
+      ),
+    );
+    if (next == null || !context.mounted) return;
+    ref.read(savedSensitivityProvider.notifier).set(next);
+    await ref
+        .read(workoutRepositoryProvider)
+        .saveSetting(PrefKeys.sensitivity, next.name);
+    if (context.mounted) {
+      _showMessage(context, 'Sensitivity set to ${next.name}.');
+    }
+  }
+
+  static Future<void> _manageVacation(
+    BuildContext context,
+    WidgetRef ref,
+    VacationPeriod? current,
+  ) async {
+    final today = LocalDate.fromDateTime(DateTime.now());
+    final startController = TextEditingController(text: today.isoDate);
+    final endController = TextEditingController();
+    var mode = VacationMode.vacation;
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: const Text('Vacation & sickness mode'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SegmentedButton<VacationMode>(
+                segments: const [
+                  ButtonSegment(
+                    value: VacationMode.vacation,
+                    icon: Icon(Icons.beach_access_rounded),
+                    label: Text('Vacation'),
+                  ),
+                  ButtonSegment(
+                    value: VacationMode.sickness,
+                    icon: Icon(Icons.sick_rounded),
+                    label: Text('Sickness'),
+                  ),
+                ],
+                selected: {mode},
+                onSelectionChanged: (v) => setState(() => mode = v.first),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: startController,
+                decoration: const InputDecoration(
+                  labelText: 'Start date (YYYY-MM-DD)',
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: endController,
+                decoration: const InputDecoration(
+                  labelText: 'End date (blank = until turned off)',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (saved != true || !context.mounted) return;
+
+    try {
+      final start = LocalDate.parse(startController.text.trim());
+      final end = endController.text.trim().isEmpty
+          ? null
+          : LocalDate.parse(endController.text.trim());
+      await ref
+          .read(workoutRepositoryProvider)
+          .addVacationPeriod(
+            VacationPeriod(startDate: start, endDate: end, mode: mode),
+          );
+      if (context.mounted) _showMessage(context, 'Recovery period saved.');
+    } on VacationPeriodConflict catch (_) {
+      if (context.mounted) {
+        _showMessage(context, 'That range conflicts with another mode.');
+      }
+    } on FormatException catch (_) {
+      if (context.mounted) _showMessage(context, 'Use YYYY-MM-DD dates.');
+    }
+  }
+
+  static void _showMessage(BuildContext context, String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+}
+
+enum GoalField { daily, weekly, monthly }
+
+class _Section extends StatelessWidget {
+  const _Section({required this.title, required this.child});
+
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 8),
+          child: Text(
+            title.toUpperCase(),
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.4,
+            ),
+          ),
+        ),
+        Card(child: child),
+      ],
+    );
+  }
+}
+
+class _SettingTile extends StatelessWidget {
+  const _SettingTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.trailing,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Widget trailing;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return ListTile(
+      onTap: onTap,
+      leading: Container(
+        width: 38,
+        height: 38,
+        decoration: BoxDecoration(
+          color: colors.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Icon(icon, size: 20, color: colors.onSurfaceVariant),
+      ),
+      title: Text(title, style: theme.textTheme.titleSmall),
+      subtitle: Text(
+        subtitle,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: colors.onSurfaceVariant,
+        ),
+      ),
+      trailing: trailing,
+    );
+  }
+}
+
+class _StatusPill extends StatelessWidget {
+  const _StatusPill({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: colors.onSurfaceVariant,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}
