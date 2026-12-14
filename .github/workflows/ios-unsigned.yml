@@ -40,17 +40,8 @@ jobs:
             -scheme Runner
 
       - name: Build unsigned iOS App
-        run: flutter build ios --release --no-codesign -v
+        run: flutter build ios --release --no-codesign
 
-      - name: Inspect ML Kit resources
-        run: |
-          echo "Checking ML Kit resource bundles..."
-          find build/ios/iphoneos/Runner.app \
-            -name '*Resources.bundle' -print
-
-          echo "Checking embedded frameworks..."
-          find build/ios/iphoneos/Runner.app/Frameworks \
-            -maxdepth 1 -name '*.framework' -print
 
       - name: Package Runner.app into Payload zip
         run: |
