@@ -96,11 +96,11 @@ class FaceDetectorServiceImpl implements FaceDetectorService {
   }
 
   Uint8List _concatenatePlanes(List<Plane> planes) {
-    final allBytes = WriteBuffer();
+    final allBytes = <int>[];
     for (final plane in planes) {
-      allBytes.putUint8List(plane.bytes);
+      allBytes.addAll(plane.bytes);
     }
-    return allBytes.done().buffer.asUint8List();
+    return Uint8List.fromList(allBytes);
   }
 }
 
