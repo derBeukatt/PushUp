@@ -2,8 +2,10 @@ name: Build Unsigned iOS App
 
 on:
   workflow_dispatch:
-  push:
-    branches: [ main ]
+
+concurrency:
+  group: ios-unsigned-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-ios:
