@@ -9,7 +9,6 @@ import 'package:sensors_plus/sensors_plus.dart';
 import '../../../data/repositories/workout_repository_provider.dart';
 import '../../settings/presentation/settings_providers.dart';
 import '../domain/device_tilt_stabilizer.dart';
-import '../domain/face_calibration_stabilizer.dart';
 import '../domain/face_metric.dart';
 import '../domain/face_position_stabilizer.dart';
 import '../domain/face_presence_stabilizer.dart';
@@ -170,7 +169,6 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
   FaceDetectorService? _faceDetector;
   FacePresenceStabilizer _facePresence = FacePresenceStabilizer();
   FacePositionStabilizer _facePosition = FacePositionStabilizer();
-  FaceCalibrationStabilizer _calibration = FaceCalibrationStabilizer();
   DeviceTiltStabilizer _deviceTilt = DeviceTiltStabilizer();
   StreamSubscription<AccelerometerEvent>? _accelerometerSubscription;
   StreamSubscription<GyroscopeEvent>? _gyroscopeSubscription;
@@ -220,7 +218,6 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
     if (countingMode == RepCountingMode.manual) {
       _facePresence = FacePresenceStabilizer();
       _facePosition = FacePositionStabilizer();
-      _calibration = FaceCalibrationStabilizer();
       _deviceTilt = DeviceTiltStabilizer();
       _lastFaceMetric = null;
       state = RepDetectorState(
@@ -258,7 +255,6 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
 
     _facePresence = FacePresenceStabilizer();
     _facePosition = FacePositionStabilizer();
-    _calibration = FaceCalibrationStabilizer();
     _deviceTilt = DeviceTiltStabilizer();
     _startMotionSensors();
     _lastFaceMetric = null;
@@ -286,63 +282,46 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
           final now = DateTime.now();
           final face = faces.isNotEmpty ? faces.first : null;
 
-          double? detectedArea;
-          Offset? detectedCenter;
-          if (face != null) {
-            detectedArea = reliableFaceAreaMetric(
-              face.boundingBox,
-              frameWidth: image.width,
-              frameHeight: image.height,
-            );
-            detectedCenter = normalizedFaceCenter(
-              face.boundingBox,
-              frameWidth: image.width,
-              frameHeight: image.height,
-            );
-          }
-
-          final calibrationPending = state.baseline == null;
-          if (calibrationPending) {
-            _calibration.update(
-              center: detectedArea == null ? null : detectedCenter,
-              metric: detectedArea,
-              now: now,
-            );
-          }
-
           double? rawMetric;
+          Offset? rawCenter;
           var facePositionUnreliable = false;
-          var hasPositionedFace = false;
-          if (detectedArea != null && detectedCenter != null) {
-            if (calibrationPending) {
-              if (_calibration.isCentered) {
-                rawMetric = detectedArea;
-                hasPositionedFace = true;
-                if (_calibration.isStableFrame) {
-                  _facePosition.addCalibrationSample(detectedCenter);
-                }
-              } else {
-                // Face is not centered yet; keep showing the camera and ask
-                // the user to move toward the center.
-                facePositionUnreliable = true;
-              }
-            } else if (_facePosition.isAligned(detectedCenter)) {
-              rawMetric = detectedArea;
-              hasPositionedFace = true;
+          if (face != null) {
+            final area = reliableFaceAreaMetric(
+              face.boundingBox,
+              frameWidth: image.width,
+              frameHeight: image.height,
+            );
+            final center = normalizedFaceCenter(
+              face.boundingBox,
+              frameWidth: image.width,
+              frameHeight: image.height,
+            );
+            if (area == null || center == null) {
+              facePositionUnreliable = true;
+            } else if (state.baseline == null) {
+              rawMetric = area;
+              rawCenter = center;
+            } else if (_facePosition.isAligned(center)) {
+              rawMetric = area;
+              rawCenter = center;
             } else {
               // Face drifted toward the edge of the frame: ignore it and
               // abort any in-progress down phase instead of counting a
               // clipped/distorted box cycle.
               facePositionUnreliable = true;
             }
-          } else if (face != null) {
-            facePositionUnreliable = true;
+          }
+
+          if (rawMetric != null &&
+              rawCenter != null &&
+              state.baseline == null) {
+            _facePosition.addCalibrationSample(rawCenter);
           }
 
           // Debounce presence so brief detector dropouts do not flip the
           // stage UI or interrupt a rep that is already in progress.
           final faceVisible = _facePresence.update(
-            hasFace: hasPositionedFace,
+            hasFace: rawMetric != null,
             now: now,
           );
 
@@ -357,13 +336,10 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
           }
 
           final deviceStable = _deviceTilt.isStable(now);
-          final calibrationStable =
-              !calibrationPending || _calibration.isStableFrame;
           final result = state.detector.detect(
             faceMetric: detectorMetric,
             now: now,
-            isStable:
-                deviceStable && !facePositionUnreliable && calibrationStable,
+            isStable: deviceStable && !facePositionUnreliable,
           );
           if (result.baseline != null) {
             _facePosition.lock();
@@ -380,8 +356,6 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
             baseline: result.baseline,
             lastUpdate: now,
             faceVisible: faceVisible,
-            calibrationGuidance: _calibration.guidance,
-            calibrationProgress: _calibration.progress,
             error: null,
           );
         } catch (error) {
@@ -470,7 +444,6 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
     _faceDetector = null;
     _facePresence.reset();
     _facePosition.reset();
-    _calibration.reset();
     _deviceTilt.reset();
     _lastFaceMetric = null;
   }
@@ -501,23 +474,13 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
   void recalibrate() {
     if (state.countingMode == RepCountingMode.manual) return;
     _facePosition.reset();
-    _calibration.reset();
     _deviceTilt.resetBaseline();
-    state = RepDetectorState(
+    state = state.copyWith(
       detector: RepDetector(sensitivity: state.detector.sensitivity),
-      result: RepDetectorResult(
-        repCount: 0,
-        phase: RepPhase.up,
-        status: DetectorStatus.calibrating,
-      ),
       status: DetectorStatus.calibrating,
+      baseline: null,
       repCount: 0,
       phase: RepPhase.up,
-      isSessionActive: state.isSessionActive,
-      sessionStartedAt: state.sessionStartedAt,
-      countingMode: state.countingMode,
-      calibrationGuidance: FaceCalibrationGuidance.waitingForFace,
-      calibrationProgress: 0,
     );
   }
 }
@@ -538,8 +501,6 @@ class RepDetectorState {
     this.error,
     this.faceVisible = false,
     this.countingMode = RepCountingMode.auto,
-    this.calibrationGuidance = FaceCalibrationGuidance.waitingForFace,
-    this.calibrationProgress = 0,
   });
 
   final RepDetector detector;
@@ -560,12 +521,6 @@ class RepDetectorState {
   /// Whether this session counts reps via camera detection or manually.
   final RepCountingMode countingMode;
 
-  /// Guidance for centering and steadying the face during calibration.
-  final FaceCalibrationGuidance calibrationGuidance;
-
-  /// Normalized 0..1 progress holding the face steady for calibration.
-  final double calibrationProgress;
-
   /// Last processed detection result (kept for the overlay progress).
   final RepDetectorResult result;
 
@@ -583,8 +538,6 @@ class RepDetectorState {
     RepDetectorResult? result,
     bool? faceVisible,
     RepCountingMode? countingMode,
-    FaceCalibrationGuidance? calibrationGuidance,
-    double? calibrationProgress,
   }) {
     return RepDetectorState(
       detector: detector ?? this.detector,
@@ -600,8 +553,6 @@ class RepDetectorState {
       result: result ?? this.result,
       faceVisible: faceVisible ?? this.faceVisible,
       countingMode: countingMode ?? this.countingMode,
-      calibrationGuidance: calibrationGuidance ?? this.calibrationGuidance,
-      calibrationProgress: calibrationProgress ?? this.calibrationProgress,
     );
   }
 }

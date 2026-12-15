@@ -134,7 +134,7 @@ class RepDetectorResult {
 class RepDetector {
   RepDetector({
     this.sensitivity = RepSensitivity.normal,
-    this.calibrationDuration = const Duration(seconds: 2),
+    this.calibrationDuration = const Duration(seconds: 1),
   });
 
   final RepSensitivity sensitivity;
@@ -214,13 +214,10 @@ class RepDetector {
       );
     }
 
-    // No face: pause counting gracefully and discard any partial calibration
-    // so it cannot complete instantly when the face returns.
+    // No face: pause counting gracefully.
     if (faceMetric == null) {
       _downSince = null;
       _peakMetric = null;
-      _calibrationSamples.clear();
-      _calibrationStartedAt = null;
       _status = DetectorStatus.noFace;
       return RepDetectorResult(
         repCount: _repCount,
@@ -232,21 +229,8 @@ class RepDetector {
     }
 
     // Auto-calibration: collect samples while the user holds the top
-    // position, then adopt the average as the baseline. Unstable frames
-    // (off-center, moving, or tilted phone) restart calibration entirely.
+    // position, then adopt the average as the baseline.
     if (_baseline == null) {
-      _status = DetectorStatus.calibrating;
-      if (!isStable) {
-        _calibrationSamples.clear();
-        _calibrationStartedAt = null;
-        return RepDetectorResult(
-          repCount: _repCount,
-          phase: RepPhase.up,
-          status: DetectorStatus.calibrating,
-          baseline: null,
-          faceMetric: faceMetric,
-        );
-      }
       final startedAt = _calibrationStartedAt ?? now;
       _calibrationStartedAt = startedAt;
       _calibrationSamples.add((faceMetric, now));
@@ -262,7 +246,7 @@ class RepDetector {
       return RepDetectorResult(
         repCount: _repCount,
         phase: _phase,
-        status: _status,
+        status: DetectorStatus.calibrating,
         baseline: _baseline,
         progressTowardDown: 0.0,
         faceMetric: faceMetric,
