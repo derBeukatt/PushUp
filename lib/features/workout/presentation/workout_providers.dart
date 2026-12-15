@@ -284,8 +284,8 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
 
   /// Manually adjust the displayed rep count (correction UI).
   void adjustReps(int delta) {
-    final next = (state.repCount + delta).clamp(0, 10000);
-    state = state.copyWith(repCount: next);
+    state.detector.adjustCount(delta);
+    state = state.copyWith(repCount: state.detector.repCount);
   }
 
   /// Pause or resume detection without ending the session.

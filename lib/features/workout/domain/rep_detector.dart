@@ -187,6 +187,12 @@ class RepDetector {
     _lastRepAt = null;
   }
 
+  /// Manually adjust the rep count (e.g. user correction via +/- buttons).
+  /// Clamped to [0, 10000].
+  void adjustCount(int delta) {
+    _repCount = (_repCount + delta).clamp(0, 10000);
+  }
+
   /// Process one camera frame and return the resulting detector state.
   RepDetectorResult detect({
     required double? faceMetric,
