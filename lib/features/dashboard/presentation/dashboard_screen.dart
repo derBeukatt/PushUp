@@ -6,6 +6,8 @@ import '../../../data/repositories/workout_repository_provider.dart';
 import '../../../domain/models/enums.dart';
 import '../../../domain/models/goal_progress.dart';
 import '../../../domain/models/goal_targets.dart';
+import '../../settings/presentation/settings_providers.dart';
+import '../../workout/domain/rep_counting_mode.dart';
 
 /// Home dashboard. Shows real totals and streak from the local database.
 class DashboardScreen extends ConsumerWidget {
@@ -79,7 +81,14 @@ class DashboardScreen extends ConsumerWidget {
                 _VacationBanner(label: vacationLabel),
               ],
               const SizedBox(height: 24),
-              _StartWorkoutCard(onStart: () => context.push('/countdown')),
+              _StartWorkoutCard(
+                onStart: () {
+                  final mode = ref.read(savedRepCountingModeProvider);
+                  context.push(
+                    mode == RepCountingMode.manual ? '/workout' : '/countdown',
+                  );
+                },
+              ),
               const SizedBox(height: 16),
               Row(
                 children: [
