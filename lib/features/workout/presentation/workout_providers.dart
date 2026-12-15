@@ -4,9 +4,11 @@ import 'package:camera/camera.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:sensors_plus/sensors_plus.dart';
 
 import '../../../data/repositories/workout_repository_provider.dart';
 import '../../settings/presentation/settings_providers.dart';
+import '../domain/device_tilt_stabilizer.dart';
 import '../domain/face_presence_stabilizer.dart';
 import '../domain/rep_detector.dart';
 import '../domain/rest_timer.dart';
@@ -148,6 +150,9 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
   CameraService? _cameraService;
   FaceDetectorService? _faceDetector;
   FacePresenceStabilizer _facePresence = FacePresenceStabilizer();
+  DeviceTiltStabilizer _deviceTilt = DeviceTiltStabilizer();
+  StreamSubscription<AccelerometerEvent>? _accelerometerSubscription;
+  StreamSubscription<GyroscopeEvent>? _gyroscopeSubscription;
   double? _lastFaceMetric;
 
   @override
@@ -155,6 +160,10 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
     ref.onDispose(() {
       _frameSubscription?.cancel();
       _frameSubscription = null;
+      _accelerometerSubscription?.cancel();
+      _accelerometerSubscription = null;
+      _gyroscopeSubscription?.cancel();
+      _gyroscopeSubscription = null;
       // Camera/face-detector release is asynchronous; fire and forget here so
       // the notifier can be torn down synchronously.
       _cameraService?.dispose();
@@ -201,6 +210,8 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
       sensitivity: ref.read(workoutSensitivityProvider),
     );
     _facePresence = FacePresenceStabilizer();
+    _deviceTilt = DeviceTiltStabilizer();
+    _startMotionSensors();
     _lastFaceMetric = null;
 
     state = RepDetectorState(
@@ -242,10 +253,15 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
             _lastFaceMetric = null;
           }
 
+          final deviceStable = _deviceTilt.isStable(now);
           final result = state.detector.detect(
             faceMetric: detectorMetric,
             now: now,
+            isStable: deviceStable,
           );
+          if (result.status == DetectorStatus.calibrating && deviceStable) {
+            _deviceTilt.captureBaseline();
+          }
 
           state = state.copyWith(
             result: result,
@@ -300,14 +316,48 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
     return true;
   }
 
+  void _startMotionSensors() {
+    try {
+      _accelerometerSubscription =
+          accelerometerEventStream(samplingPeriod: SensorInterval.gameInterval)
+              .listen(
+                (event) => _deviceTilt.addAccelerometer(
+                  x: event.x,
+                  y: event.y,
+                  z: event.z,
+                ),
+                onError: (Object _) {},
+              );
+      _gyroscopeSubscription =
+          gyroscopeEventStream(samplingPeriod: SensorInterval.gameInterval)
+              .listen(
+                (event) => _deviceTilt.addGyroscope(
+                  x: event.x,
+                  y: event.y,
+                  z: event.z,
+                  now: DateTime.now(),
+                ),
+                onError: (Object _) {},
+              );
+    } catch (_) {
+      // Motion sensors unavailable (e.g. tests/simulator): continue without
+      // tilt filtering.
+    }
+  }
+
   Future<void> _stopDetection() async {
     await _frameSubscription?.cancel();
     _frameSubscription = null;
+    await _accelerometerSubscription?.cancel();
+    _accelerometerSubscription = null;
+    await _gyroscopeSubscription?.cancel();
+    _gyroscopeSubscription = null;
     await _cameraService?.dispose();
     await _faceDetector?.dispose();
     _cameraService = null;
     _faceDetector = null;
     _facePresence.reset();
+    _deviceTilt.reset();
     _lastFaceMetric = null;
   }
 
@@ -328,6 +378,7 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
 
   /// Recalibrate the baseline face distance.
   void recalibrate() {
+    _deviceTilt.resetBaseline();
     state = state.copyWith(
       detector: RepDetector(sensitivity: state.detector.sensitivity),
       status: DetectorStatus.calibrating,

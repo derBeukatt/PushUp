@@ -194,9 +194,14 @@ class RepDetector {
   }
 
   /// Process one camera frame and return the resulting detector state.
+  ///
+  /// Set [isStable] to false when the phone itself is tilting or rotating.
+  /// The face metric changes caused by device motion are ignored and any
+  /// in-progress down phase is aborted so camera tilt cannot count a rep.
   RepDetectorResult detect({
     required double? faceMetric,
     required DateTime now,
+    bool isStable = true,
   }) {
     // User-paused state wins over everything.
     if (_paused) {
@@ -244,6 +249,20 @@ class RepDetector {
         status: DetectorStatus.calibrating,
         baseline: _baseline,
         progressTowardDown: 0.0,
+        faceMetric: faceMetric,
+      );
+    }
+
+    if (!isStable) {
+      _phase = RepPhase.up;
+      _downSince = null;
+      _peakMetric = null;
+      _status = DetectorStatus.counting;
+      return RepDetectorResult(
+        repCount: _repCount,
+        phase: _phase,
+        status: _status,
+        baseline: _baseline,
         faceMetric: faceMetric,
       );
     }

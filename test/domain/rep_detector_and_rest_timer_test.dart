@@ -142,6 +142,43 @@ void main() {
       expect(detector.baseline, 200.0);
     });
 
+    test('unstable device frames cannot start or finish a rep', () {
+      final detector = RepDetector(sensitivity: RepSensitivity.normal);
+      detector.setBaseline(100.0);
+      final now = DateTime(2026, 12, 14, 8, 0, 0);
+
+      // Tilted frame with a large face metric is ignored.
+      var result = detector.detect(
+        faceMetric: 130.0,
+        now: now,
+        isStable: false,
+      );
+      expect(result.phase, RepPhase.up);
+      expect(result.repCount, 0);
+
+      // A genuine down phase is aborted when the device becomes unstable.
+      result = detector.detect(
+        faceMetric: 115.0,
+        now: now.add(const Duration(milliseconds: 200)),
+      );
+      expect(result.phase, RepPhase.down);
+
+      result = detector.detect(
+        faceMetric: 100.0,
+        now: now.add(const Duration(milliseconds: 300)),
+        isStable: false,
+      );
+      expect(result.phase, RepPhase.up);
+      expect(result.repCount, 0);
+
+      // Returning to a stable frame with a normal metric does not count.
+      result = detector.detect(
+        faceMetric: 100.0,
+        now: now.add(const Duration(milliseconds: 400)),
+      );
+      expect(result.repCount, 0);
+    });
+
     test('user pause freezes the detector', () {
       final detector = RepDetector(sensitivity: RepSensitivity.normal);
       detector.setBaseline(100.0);
