@@ -52,7 +52,11 @@ void main() {
     await tester.tap(find.text('Rest 1:00'));
     await tester.pump();
     expect(find.text('Cancel'), findsOneWidget);
-    expect(find.text('Session paused'), findsWidgets);
+    expect(find.text('Session paused'), findsNothing);
+    expect(
+      find.text('Manual counting — tap +1 rep after each push-up'),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();

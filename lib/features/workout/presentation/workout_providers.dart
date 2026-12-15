@@ -53,7 +53,6 @@ class RestTimerNotifier extends StateNotifier<RestTimerStateData> {
 
   final Ref _ref;
   Timer? _tickTimer;
-  bool _pausedDetectorForRest = false;
 
   @override
   void dispose() {
@@ -68,20 +67,10 @@ class RestTimerNotifier extends StateNotifier<RestTimerStateData> {
   }
 
   void start() {
+    // Restarting always creates a fresh timer from the saved setting. The
+    // default behavior does not touch detection or the workout timer.
     final timer = _freshTimer()..start(DateTime.now());
     state = RestTimerStateData(timer: timer);
-
-    // Detection must not count reps while the user is resting. Preserve the
-    // flag across repeated Start presses so expiry/cancel always resumes a
-    // detector that the rest timer paused.
-    if (!_pausedDetectorForRest) {
-      final detectorState = _ref.read(repDetectorProvider);
-      if (detectorState.isSessionActive && !detectorState.isPaused) {
-        _pausedDetectorForRest = true;
-        _ref.read(repDetectorProvider.notifier).setPaused(true);
-      }
-    }
-
     _scheduleTick();
   }
 
@@ -89,7 +78,6 @@ class RestTimerNotifier extends StateNotifier<RestTimerStateData> {
     _tickTimer?.cancel();
     _tickTimer = null;
     state = RestTimerStateData(timer: _freshTimer());
-    _resumeDetectorIfNeeded();
   }
 
   void adjustSeconds(int delta) {
@@ -108,20 +96,12 @@ class RestTimerNotifier extends StateNotifier<RestTimerStateData> {
         lastTick: now,
         expired: true,
       );
-      _resumeDetectorIfNeeded();
       if (_ref.read(hapticsEnabledProvider)) {
         unawaited(HapticFeedback.mediumImpact());
       }
       return;
     }
     state = state.copyWith(lastTick: now);
-  }
-
-  void _resumeDetectorIfNeeded() {
-    if (_pausedDetectorForRest) {
-      _ref.read(repDetectorProvider.notifier).setPaused(false);
-      _pausedDetectorForRest = false;
-    }
   }
 
   void _scheduleTick() {

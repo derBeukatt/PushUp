@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pushup_tracker/features/settings/presentation/settings_providers.dart';
 import 'package:pushup_tracker/features/workout/domain/rep_counting_mode.dart';
 import 'package:pushup_tracker/features/workout/domain/rep_detector.dart';
+import 'package:pushup_tracker/features/workout/domain/workout_rest_behavior.dart';
 import 'package:pushup_tracker/features/workout/presentation/workout_providers.dart';
 
 void main() {
@@ -16,6 +17,11 @@ void main() {
         ),
         savedRestSecondsProvider.overrideWith(
           () => SavedValueNotifier<int>(60),
+        ),
+        savedWorkoutRestBehaviorProvider.overrideWith(
+          () => SavedValueNotifier<WorkoutRestBehavior>(
+            WorkoutRestBehavior.keepRunning,
+          ),
         ),
         hapticsEnabledProvider.overrideWith(
           () => SavedValueNotifier<bool>(false),
@@ -71,16 +77,19 @@ void main() {
     );
   });
 
-  test('repeated rest starts still resume the workout when time expires', () {
+  test('default behavior starts rest without pausing the workout', () {
     final rest = container.read(restTimerProvider.notifier);
 
     rest.start();
-    expect(container.read(repDetectorProvider).isPaused, isTrue);
+    expect(container.read(repDetectorProvider).isPaused, isFalse);
+    expect(container.read(repDetectorProvider).status, DetectorStatus.counting);
+    expect(container.read(restTimerProvider).timer.isRunning, isTrue);
 
-    // Pressing Start again while resting must not lose the pause ownership.
+    // Repeated starts restart the rest timer but trigger no side effects.
     rest.start();
     rest.start();
-    expect(container.read(repDetectorProvider).isPaused, isTrue);
+    expect(container.read(repDetectorProvider).isPaused, isFalse);
+    expect(container.read(restTimerProvider).timer.isRunning, isTrue);
 
     rest.tick(DateTime.now().add(const Duration(minutes: 2)));
 
@@ -88,5 +97,15 @@ void main() {
     expect(restState.expired, isTrue);
     expect(container.read(repDetectorProvider).isPaused, isFalse);
     expect(container.read(repDetectorProvider).status, DetectorStatus.counting);
+  });
+
+  test('default behavior keeps detector running when rest is cancelled', () {
+    final rest = container.read(restTimerProvider.notifier);
+
+    rest.start();
+    rest.cancel();
+
+    expect(container.read(repDetectorProvider).isPaused, isFalse);
+    expect(container.read(restTimerProvider).timer.isRunning, isFalse);
   });
 }
