@@ -455,16 +455,6 @@ class _WorkoutGraphicOverlay extends StatelessWidget {
               ],
             ),
           ),
-          IgnorePointer(
-            child: CustomPaint(
-              painter: _CornerBracketsPainter(
-                color: accent.withValues(alpha: 0.55),
-                inset: 22,
-                length: 30,
-                strokeWidth: 3,
-              ),
-            ),
-          ),
           Center(
             child: Padding(
               padding: const EdgeInsets.all(16),
