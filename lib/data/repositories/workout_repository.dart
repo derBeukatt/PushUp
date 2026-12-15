@@ -333,13 +333,15 @@ class WorkoutRepository {
       sessions: sessions,
     );
 
-    final streak = const StreakCalculator().calculate(
-      today: today,
-      dailyTarget: goals.dailyTargetForStreak,
-      sessions: sessions,
-      vacations: vacations,
-      previousLongestStreak: previousLongest,
-    );
+    final streak = goals.tracksStreak
+        ? const StreakCalculator().calculate(
+            today: today,
+            dailyTarget: goals.dailyTargetForStreak!,
+            sessions: sessions,
+            vacations: vacations,
+            previousLongestStreak: previousLongest,
+          )
+        : const StreakResult.disabled();
 
     domain.VacationPeriod? activeVacation;
     for (final v in vacations) {
@@ -468,6 +470,21 @@ class WorkoutRepository {
   Future<void> _recomputeStreak() async {
     final today = LocalDate.fromDateTime(DateTime.now());
     final goals = await getGoals();
+
+    if (!goals.tracksStreak) {
+      await _db
+          .into(_db.streakStates)
+          .insertOnConflictUpdate(
+            const StreakStatesCompanion(
+              id: Value(_singletonId),
+              currentStreak: Value(0),
+              longestStreak: Value(0),
+              lastCountedDate: Value(null),
+            ),
+          );
+      return;
+    }
+
     final sessions = await _allCompletedSessions();
     final vacations = await _allVacations();
     final existing = await (_db.select(
@@ -477,7 +494,7 @@ class WorkoutRepository {
 
     final result = const StreakCalculator().calculate(
       today: today,
-      dailyTarget: goals.dailyTargetForStreak,
+      dailyTarget: goals.dailyTargetForStreak!,
       sessions: sessions,
       vacations: vacations,
       previousLongestStreak: previousLongest,

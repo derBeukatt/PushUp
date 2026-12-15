@@ -34,12 +34,9 @@ class GoalTargets {
 
   bool get isSet => period != null && target != null && target! > 0;
 
-  int get dailyTargetForStreak {
-    if (period == GoalPeriod.daily && target != null && target! > 0) {
-      return target!;
-    }
-    return 1;
-  }
+  bool get tracksStreak => period == GoalPeriod.daily && isSet;
+
+  int? get dailyTargetForStreak => tracksStreak ? target : null;
 
   GoalTargets copyWith({GoalPeriod? period, int? target, bool clear = false}) {
     if (clear) return const GoalTargets.none();

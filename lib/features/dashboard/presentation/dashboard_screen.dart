@@ -95,8 +95,10 @@ class DashboardScreen extends ConsumerWidget {
                   Expanded(
                     child: _MetricCard(
                       label: 'Streak',
-                      value: '${data.streak.currentStreak}',
-                      unit: 'days',
+                      value: data.streak.trackingEnabled
+                          ? '${data.streak.currentStreak}'
+                          : '—',
+                      unit: data.streak.trackingEnabled ? 'days' : 'daily goal',
                       icon: Icons.local_fire_department_rounded,
                       accent: colors.tertiary,
                     ),
