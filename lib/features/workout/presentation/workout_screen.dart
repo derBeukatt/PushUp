@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:camera/camera.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -22,6 +24,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
   bool _cameraInitError = false;
   bool _pausedForLifecycle = false;
   late final RepDetectorNotifier _repDetectorNotifier;
+  Timer? _elapsedTicker;
 
   @override
   void initState() {
@@ -32,6 +35,14 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
       final state = ref.read(repDetectorProvider);
       if (!state.isSessionActive) {
         _repDetectorNotifier.startSession();
+      }
+    });
+    // Manual mode gets no camera frames to trigger rebuilds, so refresh the
+    // elapsed session timer once per second while a session is active.
+    _elapsedTicker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      if (ref.read(repDetectorProvider).isSessionActive) {
+        setState(() {});
       }
     });
   }
@@ -60,6 +71,8 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
 
   @override
   void dispose() {
+    _elapsedTicker?.cancel();
+    _elapsedTicker = null;
     WidgetsBinding.instance.removeObserver(this);
     _repDetectorNotifier.stopSession();
     super.dispose();
