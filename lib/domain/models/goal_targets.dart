@@ -1,46 +1,62 @@
-/// The user's three active push-up targets.
+/// The kind of goal the user is currently tracking.
+enum GoalPeriod { daily, weekly, monthly }
+
+extension GoalPeriodX on GoalPeriod {
+  String get label => switch (this) {
+        GoalPeriod.daily => 'Daily',
+        GoalPeriod.weekly => 'Weekly',
+        GoalPeriod.monthly => 'Monthly',
+      };
+
+  String get settingsTitle => switch (this) {
+        GoalPeriod.daily => 'Daily goal',
+        GoalPeriod.weekly => 'Weekly goal',
+        GoalPeriod.monthly => 'Monthly goal',
+      };
+
+  String get settingsSubtitle => switch (this) {
+        GoalPeriod.daily => 'Push-ups to hit every day',
+        GoalPeriod.weekly => 'Push-ups across the week',
+        GoalPeriod.monthly => 'Push-ups across the month',
+      };
+}
+
+/// The user's single active push-up goal.
+///
+/// [period] and [target] are both null when no goal is configured.
 class GoalTargets {
-  GoalTargets({
-    required this.daily,
-    required this.weekly,
-    required this.monthly,
-  }) {
-    _validate('daily', daily);
-    _validate('weekly', weekly);
-    _validate('monthly', monthly);
-  }
+  const GoalTargets({this.period, this.target});
 
-  final int daily;
-  final int weekly;
-  final int monthly;
+  const GoalTargets.none() : period = null, target = null;
 
-  static void _validate(String name, int value) {
-    if (value < 1) {
-      throw ArgumentError.value(value, name, 'Goal targets must be positive.');
+  final GoalPeriod? period;
+  final int? target;
+
+  bool get isSet => period != null && target != null && target! > 0;
+
+  int get dailyTargetForStreak {
+    if (period == GoalPeriod.daily && target != null && target! > 0) {
+      return target!;
     }
+    return 1;
   }
 
-  GoalTargets copyWith({int? daily, int? weekly, int? monthly}) {
+  GoalTargets copyWith({GoalPeriod? period, int? target, bool clear = false}) {
+    if (clear) return const GoalTargets.none();
     return GoalTargets(
-      daily: daily ?? this.daily,
-      weekly: weekly ?? this.weekly,
-      monthly: monthly ?? this.monthly,
+      period: period ?? this.period,
+      target: target ?? this.target,
     );
   }
 
   @override
   bool operator ==(Object other) {
-    return other is GoalTargets &&
-        daily == other.daily &&
-        weekly == other.weekly &&
-        monthly == other.monthly;
+    return other is GoalTargets && period == other.period && target == other.target;
   }
 
   @override
-  int get hashCode => Object.hash(daily, weekly, monthly);
+  int get hashCode => Object.hash(period, target);
 
   @override
-  String toString() {
-    return 'GoalTargets(daily: $daily, weekly: $weekly, monthly: $monthly)';
-  }
+  String toString() => 'GoalTargets(period: $period, target: $target)';
 }

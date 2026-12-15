@@ -32,12 +32,14 @@ class DailyTotals extends Table {
   Set<Column<Object>> get primaryKey => {date};
 }
 
-/// Singleton row (`id = 1`) holding the user's active goals.
+/// Singleton row (`id = 1`) holding the user's active goal.
+///
+/// [period] is one of: 'daily', 'weekly', 'monthly'. A missing row means no
+/// goal is configured.
 class Goals extends Table {
   IntColumn get id => integer()();
-  IntColumn get dailyTarget => integer()();
-  IntColumn get weeklyTarget => integer()();
-  IntColumn get monthlyTarget => integer()();
+  TextColumn get period => text()();
+  IntColumn get target => integer()();
   DateTimeColumn get updatedAt => dateTime()();
 
   @override

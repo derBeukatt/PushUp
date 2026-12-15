@@ -10,11 +10,12 @@ import '../../domain/models/vacation_period.dart' as domain;
 import '../../domain/models/workout_session_record.dart';
 import '../../domain/services/goal_progress_calculator.dart';
 import '../../domain/services/streak_calculator.dart';
+import '../../domain/models/goal_progress.dart';
 import '../../domain/services/vacation_calendar.dart' as domain;
 import '../db/app_database.dart';
 
-/// Default goals used until the user customizes them.
-final defaultGoalTargets = GoalTargets(daily: 50, weekly: 300, monthly: 1200);
+/// No goal is configured by default; the user sets one explicitly.
+const defaultGoalTargets = GoalTargets.none();
 
 class DashboardData {
   const DashboardData({
@@ -26,6 +27,7 @@ class DashboardData {
     required this.streak,
     required this.activeVacation,
     required this.recentSessions,
+    required this.goalProgress,
   });
 
   final LocalDate today;
@@ -36,6 +38,7 @@ class DashboardData {
   final StreakResult streak;
   final domain.VacationPeriod? activeVacation;
   final List<WorkoutSessionRecord> recentSessions;
+  final GoalProgress? goalProgress;
 }
 
 class DailyTotalPoint {
@@ -58,17 +61,9 @@ class WorkoutRepository {
         _db.goals,
       )..where((t) => t.id.equals(_singletonId))).getSingleOrNull();
       if (existingGoals == null) {
-        await _db
-            .into(_db.goals)
-            .insert(
-              GoalsCompanion.insert(
-                id: const Value(_singletonId),
-                dailyTarget: defaultGoalTargets.daily,
-                weeklyTarget: defaultGoalTargets.weekly,
-                monthlyTarget: defaultGoalTargets.monthly,
-                updatedAt: DateTime.now(),
-              ),
-            );
+        // No goal is configured by default. The row is created lazily when the
+        // user sets a goal. Keep this as a no-op so fresh installs start with
+        // no active goal.
       }
 
       final existingStreak = await (_db.select(
@@ -89,44 +84,42 @@ class WorkoutRepository {
     });
   }
 
+  GoalTargets _goalsFromRow(Goal? row) {
+    if (row == null) return defaultGoalTargets;
+    final period = GoalPeriod.values.where((p) => p.name == row.period).firstOrNull;
+    if (period == null || row.target < 1) return defaultGoalTargets;
+    return GoalTargets(period: period, target: row.target);
+  }
+
   Stream<GoalTargets> watchGoals() {
     final query = _db.select(_db.goals)
       ..where((t) => t.id.equals(_singletonId));
-    return query.watchSingleOrNull().map((row) {
-      if (row == null) return defaultGoalTargets;
-      return GoalTargets(
-        daily: row.dailyTarget,
-        weekly: row.weeklyTarget,
-        monthly: row.monthlyTarget,
-      );
-    });
+    return query.watchSingleOrNull().map(_goalsFromRow);
   }
 
   Future<GoalTargets> getGoals() async {
     final row = await (_db.select(
       _db.goals,
     )..where((t) => t.id.equals(_singletonId))).getSingleOrNull();
-    if (row == null) return defaultGoalTargets;
-    return GoalTargets(
-      daily: row.dailyTarget,
-      weekly: row.weeklyTarget,
-      monthly: row.monthlyTarget,
-    );
+    return _goalsFromRow(row);
   }
 
   Future<void> saveGoals(GoalTargets goals) async {
     await _db.transaction(() async {
-      await _db
-          .into(_db.goals)
-          .insertOnConflictUpdate(
-            GoalsCompanion(
-              id: const Value(_singletonId),
-              dailyTarget: Value(goals.daily),
-              weeklyTarget: Value(goals.weekly),
-              monthlyTarget: Value(goals.monthly),
-              updatedAt: Value(DateTime.now()),
-            ),
-          );
+      if (!goals.isSet) {
+        await (_db.delete(_db.goals)..where((t) => t.id.equals(_singletonId))).go();
+      } else {
+        await _db
+            .into(_db.goals)
+            .insertOnConflictUpdate(
+              GoalsCompanion.insert(
+                id: const Value(_singletonId),
+                period: goals.period!.name,
+                target: goals.target!,
+                updatedAt: DateTime.now(),
+              ),
+            );
+      }
       await _recomputeStreak();
     });
   }
@@ -342,7 +335,7 @@ class WorkoutRepository {
 
     final streak = const StreakCalculator().calculate(
       today: today,
-      dailyTarget: goals.daily,
+      dailyTarget: goals.dailyTargetForStreak,
       sessions: sessions,
       vacations: vacations,
       previousLongestStreak: previousLongest,
@@ -357,6 +350,11 @@ class WorkoutRepository {
     }
 
     final recent = sessions.take(10).toList();
+    final goalProgress = calculator.snapshot(
+      date: today,
+      goals: goals,
+      sessions: sessions,
+    ).progress;
 
     return DashboardData(
       today: today,
@@ -367,6 +365,7 @@ class WorkoutRepository {
       streak: streak,
       activeVacation: activeVacation,
       recentSessions: recent,
+      goalProgress: goalProgress,
     );
   }
 
@@ -452,7 +451,9 @@ class WorkoutRepository {
             .get();
     final total = rows.fold<int>(0, (sum, r) => sum + r.repCount);
     final goals = await getGoals();
-    final goalMet = total >= goals.daily;
+    final goalMet = goals.period == GoalPeriod.daily && goals.target != null
+        ? total >= goals.target!
+        : false;
     await _db
         .into(_db.dailyTotals)
         .insertOnConflictUpdate(
@@ -476,7 +477,7 @@ class WorkoutRepository {
 
     final result = const StreakCalculator().calculate(
       today: today,
-      dailyTarget: goals.daily,
+      dailyTarget: goals.dailyTargetForStreak,
       sessions: sessions,
       vacations: vacations,
       previousLongestStreak: previousLongest,

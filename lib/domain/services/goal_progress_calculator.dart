@@ -54,26 +54,18 @@ class GoalProgressCalculator {
     required GoalTargets goals,
     required Iterable<WorkoutSessionRecord> sessions,
   }) {
-    final totals = aggregateRepsByLocalDay(sessions);
-    return ProgressSnapshot(
-      date: date,
-      goals: goals,
-      daily: _progressFor(
-        DateRange(start: date, end: date),
-        goals.daily,
-        totals,
-      ),
-      weekly: _progressFor(
-        DateRange(start: date.isoWeekStart, end: date.isoWeekEnd),
-        goals.weekly,
-        totals,
-      ),
-      monthly: _progressFor(
-        DateRange(start: date.monthStart, end: date.monthEnd),
-        goals.monthly,
-        totals,
-      ),
-    );
+    if (!goals.isSet) {
+      return ProgressSnapshot(date: date, goals: goals, progress: null);
+    }
+
+    final target = goals.target!;
+    final progress = switch (goals.period!) {
+      GoalPeriod.daily => daily(day: date, target: target, sessions: sessions),
+      GoalPeriod.weekly => weekly(day: date, target: target, sessions: sessions),
+      GoalPeriod.monthly => monthly(day: date, target: target, sessions: sessions),
+    };
+
+    return ProgressSnapshot(date: date, goals: goals, progress: progress);
   }
 
   int totalForRange({

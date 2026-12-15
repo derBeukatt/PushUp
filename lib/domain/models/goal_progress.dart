@@ -23,6 +23,7 @@ class GoalProgress {
 
   /// A clamped 0..1 fraction suitable for progress bars.
   double get fraction {
+    if (target <= 0) return 0;
     if (achieved >= target) return 1;
     return achieved / target;
   }
@@ -33,19 +34,17 @@ class GoalProgress {
   }
 }
 
-/// Daily, weekly and monthly progress computed for a single reference date.
+/// Progress for the single active goal (or null when no goal is set).
 class ProgressSnapshot {
   const ProgressSnapshot({
     required this.date,
     required this.goals,
-    required this.daily,
-    required this.weekly,
-    required this.monthly,
+    required this.progress,
   });
 
   final LocalDate date;
   final GoalTargets goals;
-  final GoalProgress daily;
-  final GoalProgress weekly;
-  final GoalProgress monthly;
+  final GoalProgress? progress;
+
+  bool get hasGoal => goals.isSet && progress != null;
 }

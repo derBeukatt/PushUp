@@ -12,7 +12,7 @@ void main() {
   testWidgets('renders the dashboard shell after bootstrap', (tester) async {
     final data = DashboardData(
       today: LocalDate(2026, 12, 14),
-      goals: GoalTargets(daily: 50, weekly: 300, monthly: 1200),
+      goals: const GoalTargets.none(),
       todayTotal: 0,
       weekTotal: 0,
       monthTotal: 0,
@@ -26,6 +26,7 @@ void main() {
       ),
       activeVacation: null,
       recentSessions: const [],
+      goalProgress: null,
     );
 
     await tester.pumpWidget(

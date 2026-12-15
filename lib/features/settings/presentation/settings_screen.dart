@@ -83,7 +83,7 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 20),
           _Section(
-            title: 'Goals & tracking',
+            title: 'Goal',
             child: goalsAsync.when(
               loading: () => const Padding(
                 padding: EdgeInsets.all(20),
@@ -91,44 +91,38 @@ class SettingsScreen extends ConsumerWidget {
               ),
               error: (e, _) => Padding(
                 padding: const EdgeInsets.all(16),
-                child: Text('Could not load goals: $e'),
+                child: Text('Could not load goal: $e'),
               ),
               data: (goals) => Column(
                 children: [
                   _SettingTile(
-                    icon: Icons.today_rounded,
-                    title: 'Daily goal',
-                    subtitle: 'Push-ups to hit every day',
-                    trailing: _StatusPill(label: '${goals.daily}'),
-                    onTap: () =>
-                        _editGoals(context, ref, goals, field: GoalField.daily),
-                  ),
-                  const Divider(indent: 64),
-                  _SettingTile(
-                    icon: Icons.date_range_rounded,
-                    title: 'Weekly goal',
-                    subtitle: 'Push-ups across the week',
-                    trailing: _StatusPill(label: '${goals.weekly}'),
-                    onTap: () => _editGoals(
-                      context,
-                      ref,
-                      goals,
-                      field: GoalField.weekly,
+                    icon: Icons.flag_rounded,
+                    title: goals.isSet ? '${goals.period!.label} goal' : 'Set a goal',
+                    subtitle: goals.isSet
+                        ? '${goals.target} push-ups ${_periodHint(goals.period!)}'
+                        : 'Choose daily, weekly, or monthly — one at a time',
+                    trailing: _StatusPill(
+                      label: goals.isSet ? '${goals.target}' : 'Not set',
                     ),
+                    onTap: () => _editGoal(context, ref, goals),
                   ),
-                  const Divider(indent: 64),
-                  _SettingTile(
-                    icon: Icons.calendar_month_rounded,
-                    title: 'Monthly goal',
-                    subtitle: 'Push-ups across the month',
-                    trailing: _StatusPill(label: '${goals.monthly}'),
-                    onTap: () => _editGoals(
-                      context,
-                      ref,
-                      goals,
-                      field: GoalField.monthly,
+                  if (goals.isSet) ...[
+                    const Divider(indent: 64),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(64, 0, 16, 14),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: () async {
+                            await ref.read(workoutRepositoryProvider).saveGoals(const GoalTargets.none());
+                            if (context.mounted) _showMessage(context, 'Goal removed.');
+                          },
+                          icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                          label: const Text('Remove goal'),
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
@@ -255,43 +249,65 @@ class SettingsScreen extends ConsumerWidget {
         '${(seconds % 60).toString().padLeft(2, '0')}';
   }
 
-  static Future<void> _editGoals(
+  static String _periodHint(GoalPeriod period) => switch (period) {
+        GoalPeriod.daily => 'per day',
+        GoalPeriod.weekly => 'per week',
+        GoalPeriod.monthly => 'per month',
+      };
+
+  static Future<void> _editGoal(
     BuildContext context,
     WidgetRef ref,
-    GoalTargets goals, {
-    required GoalField field,
-  }) async {
-    final label = switch (field) {
-      GoalField.daily => 'Daily goal',
-      GoalField.weekly => 'Weekly goal',
-      GoalField.monthly => 'Monthly goal',
-    };
-    final current = switch (field) {
-      GoalField.daily => goals.daily,
-      GoalField.weekly => goals.weekly,
-      GoalField.monthly => goals.monthly,
-    };
-    final controller = TextEditingController(text: '$current');
+    GoalTargets goals,
+  ) async {
+    var period = goals.period ?? GoalPeriod.daily;
+    final controller = TextEditingController(text: goals.target?.toString() ?? '');
+
     final saved = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(label),
-        content: TextField(
-          controller: controller,
-          keyboardType: TextInputType.number,
-          autofocus: true,
-          decoration: const InputDecoration(labelText: 'Push-ups'),
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: const Text('Set your goal'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Choose one goal type. Only the active goal is tracked.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 12),
+              SegmentedButton<GoalPeriod>(
+                segments: const [
+                  ButtonSegment(value: GoalPeriod.daily, label: Text('Daily')),
+                  ButtonSegment(value: GoalPeriod.weekly, label: Text('Weekly')),
+                  ButtonSegment(value: GoalPeriod.monthly, label: Text('Monthly')),
+                ],
+                selected: {period},
+                onSelectionChanged: (v) => setState(() => period = v.first),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: controller,
+                keyboardType: TextInputType.number,
+                autofocus: true,
+                decoration: InputDecoration(
+                  labelText: 'Push-ups ${_periodHint(period)}',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Save'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Save'),
-          ),
-        ],
       ),
     );
     if (saved != true || !context.mounted) return;
@@ -301,13 +317,10 @@ class SettingsScreen extends ConsumerWidget {
       _showMessage(context, 'Enter a goal of at least 1.');
       return;
     }
-    final next = switch (field) {
-      GoalField.daily => goals.copyWith(daily: value),
-      GoalField.weekly => goals.copyWith(weekly: value),
-      GoalField.monthly => goals.copyWith(monthly: value),
-    };
-    await ref.read(workoutRepositoryProvider).saveGoals(next);
-    if (context.mounted) _showMessage(context, '$label updated.');
+    await ref.read(workoutRepositoryProvider).saveGoals(
+      GoalTargets(period: period, target: value),
+    );
+    if (context.mounted) _showMessage(context, '${period.label} goal saved.');
   }
 
   static Future<void> _editRestSeconds(
@@ -470,8 +483,6 @@ class SettingsScreen extends ConsumerWidget {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 }
-
-enum GoalField { daily, weekly, monthly }
 
 class _Section extends StatelessWidget {
   const _Section({required this.title, required this.child});

@@ -759,34 +759,19 @@ class $GoalsTable extends Goals with TableInfo<$GoalsTable, Goal> {
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
-  static const VerificationMeta _dailyTargetMeta = const VerificationMeta(
-    'dailyTarget',
-  );
+  static const VerificationMeta _periodMeta = const VerificationMeta('period');
   @override
-  late final GeneratedColumn<int> dailyTarget = GeneratedColumn<int>(
-    'daily_target',
+  late final GeneratedColumn<String> period = GeneratedColumn<String>(
+    'period',
     aliasedName,
     false,
-    type: DriftSqlType.int,
+    type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _weeklyTargetMeta = const VerificationMeta(
-    'weeklyTarget',
-  );
+  static const VerificationMeta _targetMeta = const VerificationMeta('target');
   @override
-  late final GeneratedColumn<int> weeklyTarget = GeneratedColumn<int>(
-    'weekly_target',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: true,
-  );
-  static const VerificationMeta _monthlyTargetMeta = const VerificationMeta(
-    'monthlyTarget',
-  );
-  @override
-  late final GeneratedColumn<int> monthlyTarget = GeneratedColumn<int>(
-    'monthly_target',
+  late final GeneratedColumn<int> target = GeneratedColumn<int>(
+    'target',
     aliasedName,
     false,
     type: DriftSqlType.int,
@@ -804,13 +789,7 @@ class $GoalsTable extends Goals with TableInfo<$GoalsTable, Goal> {
     requiredDuringInsert: true,
   );
   @override
-  List<GeneratedColumn> get $columns => [
-    id,
-    dailyTarget,
-    weeklyTarget,
-    monthlyTarget,
-    updatedAt,
-  ];
+  List<GeneratedColumn> get $columns => [id, period, target, updatedAt];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -826,38 +805,21 @@ class $GoalsTable extends Goals with TableInfo<$GoalsTable, Goal> {
     if (data.containsKey('id')) {
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
     }
-    if (data.containsKey('daily_target')) {
+    if (data.containsKey('period')) {
       context.handle(
-        _dailyTargetMeta,
-        dailyTarget.isAcceptableOrUnknown(
-          data['daily_target']!,
-          _dailyTargetMeta,
-        ),
+        _periodMeta,
+        period.isAcceptableOrUnknown(data['period']!, _periodMeta),
       );
     } else if (isInserting) {
-      context.missing(_dailyTargetMeta);
+      context.missing(_periodMeta);
     }
-    if (data.containsKey('weekly_target')) {
+    if (data.containsKey('target')) {
       context.handle(
-        _weeklyTargetMeta,
-        weeklyTarget.isAcceptableOrUnknown(
-          data['weekly_target']!,
-          _weeklyTargetMeta,
-        ),
+        _targetMeta,
+        target.isAcceptableOrUnknown(data['target']!, _targetMeta),
       );
     } else if (isInserting) {
-      context.missing(_weeklyTargetMeta);
-    }
-    if (data.containsKey('monthly_target')) {
-      context.handle(
-        _monthlyTargetMeta,
-        monthlyTarget.isAcceptableOrUnknown(
-          data['monthly_target']!,
-          _monthlyTargetMeta,
-        ),
-      );
-    } else if (isInserting) {
-      context.missing(_monthlyTargetMeta);
+      context.missing(_targetMeta);
     }
     if (data.containsKey('updated_at')) {
       context.handle(
@@ -880,17 +842,13 @@ class $GoalsTable extends Goals with TableInfo<$GoalsTable, Goal> {
         DriftSqlType.int,
         data['${effectivePrefix}id'],
       )!,
-      dailyTarget: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}daily_target'],
+      period: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}period'],
       )!,
-      weeklyTarget: attachedDatabase.typeMapping.read(
+      target: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}weekly_target'],
-      )!,
-      monthlyTarget: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}monthly_target'],
+        data['${effectivePrefix}target'],
       )!,
       updatedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
@@ -907,24 +865,21 @@ class $GoalsTable extends Goals with TableInfo<$GoalsTable, Goal> {
 
 class Goal extends DataClass implements Insertable<Goal> {
   final int id;
-  final int dailyTarget;
-  final int weeklyTarget;
-  final int monthlyTarget;
+  final String period;
+  final int target;
   final DateTime updatedAt;
   const Goal({
     required this.id,
-    required this.dailyTarget,
-    required this.weeklyTarget,
-    required this.monthlyTarget,
+    required this.period,
+    required this.target,
     required this.updatedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
-    map['daily_target'] = Variable<int>(dailyTarget);
-    map['weekly_target'] = Variable<int>(weeklyTarget);
-    map['monthly_target'] = Variable<int>(monthlyTarget);
+    map['period'] = Variable<String>(period);
+    map['target'] = Variable<int>(target);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
   }
@@ -932,9 +887,8 @@ class Goal extends DataClass implements Insertable<Goal> {
   GoalsCompanion toCompanion(bool nullToAbsent) {
     return GoalsCompanion(
       id: Value(id),
-      dailyTarget: Value(dailyTarget),
-      weeklyTarget: Value(weeklyTarget),
-      monthlyTarget: Value(monthlyTarget),
+      period: Value(period),
+      target: Value(target),
       updatedAt: Value(updatedAt),
     );
   }
@@ -946,9 +900,8 @@ class Goal extends DataClass implements Insertable<Goal> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return Goal(
       id: serializer.fromJson<int>(json['id']),
-      dailyTarget: serializer.fromJson<int>(json['dailyTarget']),
-      weeklyTarget: serializer.fromJson<int>(json['weeklyTarget']),
-      monthlyTarget: serializer.fromJson<int>(json['monthlyTarget']),
+      period: serializer.fromJson<String>(json['period']),
+      target: serializer.fromJson<int>(json['target']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
   }
@@ -957,38 +910,24 @@ class Goal extends DataClass implements Insertable<Goal> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
-      'dailyTarget': serializer.toJson<int>(dailyTarget),
-      'weeklyTarget': serializer.toJson<int>(weeklyTarget),
-      'monthlyTarget': serializer.toJson<int>(monthlyTarget),
+      'period': serializer.toJson<String>(period),
+      'target': serializer.toJson<int>(target),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
   }
 
-  Goal copyWith({
-    int? id,
-    int? dailyTarget,
-    int? weeklyTarget,
-    int? monthlyTarget,
-    DateTime? updatedAt,
-  }) => Goal(
-    id: id ?? this.id,
-    dailyTarget: dailyTarget ?? this.dailyTarget,
-    weeklyTarget: weeklyTarget ?? this.weeklyTarget,
-    monthlyTarget: monthlyTarget ?? this.monthlyTarget,
-    updatedAt: updatedAt ?? this.updatedAt,
-  );
+  Goal copyWith({int? id, String? period, int? target, DateTime? updatedAt}) =>
+      Goal(
+        id: id ?? this.id,
+        period: period ?? this.period,
+        target: target ?? this.target,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
   Goal copyWithCompanion(GoalsCompanion data) {
     return Goal(
       id: data.id.present ? data.id.value : this.id,
-      dailyTarget: data.dailyTarget.present
-          ? data.dailyTarget.value
-          : this.dailyTarget,
-      weeklyTarget: data.weeklyTarget.present
-          ? data.weeklyTarget.value
-          : this.weeklyTarget,
-      monthlyTarget: data.monthlyTarget.present
-          ? data.monthlyTarget.value
-          : this.monthlyTarget,
+      period: data.period.present ? data.period.value : this.period,
+      target: data.target.present ? data.target.value : this.target,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
   }
@@ -997,79 +936,68 @@ class Goal extends DataClass implements Insertable<Goal> {
   String toString() {
     return (StringBuffer('Goal(')
           ..write('id: $id, ')
-          ..write('dailyTarget: $dailyTarget, ')
-          ..write('weeklyTarget: $weeklyTarget, ')
-          ..write('monthlyTarget: $monthlyTarget, ')
+          ..write('period: $period, ')
+          ..write('target: $target, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, dailyTarget, weeklyTarget, monthlyTarget, updatedAt);
+  int get hashCode => Object.hash(id, period, target, updatedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is Goal &&
           other.id == this.id &&
-          other.dailyTarget == this.dailyTarget &&
-          other.weeklyTarget == this.weeklyTarget &&
-          other.monthlyTarget == this.monthlyTarget &&
+          other.period == this.period &&
+          other.target == this.target &&
           other.updatedAt == this.updatedAt);
 }
 
 class GoalsCompanion extends UpdateCompanion<Goal> {
   final Value<int> id;
-  final Value<int> dailyTarget;
-  final Value<int> weeklyTarget;
-  final Value<int> monthlyTarget;
+  final Value<String> period;
+  final Value<int> target;
   final Value<DateTime> updatedAt;
   const GoalsCompanion({
     this.id = const Value.absent(),
-    this.dailyTarget = const Value.absent(),
-    this.weeklyTarget = const Value.absent(),
-    this.monthlyTarget = const Value.absent(),
+    this.period = const Value.absent(),
+    this.target = const Value.absent(),
     this.updatedAt = const Value.absent(),
   });
   GoalsCompanion.insert({
     this.id = const Value.absent(),
-    required int dailyTarget,
-    required int weeklyTarget,
-    required int monthlyTarget,
+    required String period,
+    required int target,
     required DateTime updatedAt,
-  }) : dailyTarget = Value(dailyTarget),
-       weeklyTarget = Value(weeklyTarget),
-       monthlyTarget = Value(monthlyTarget),
+  }) : period = Value(period),
+       target = Value(target),
        updatedAt = Value(updatedAt);
   static Insertable<Goal> custom({
     Expression<int>? id,
-    Expression<int>? dailyTarget,
-    Expression<int>? weeklyTarget,
-    Expression<int>? monthlyTarget,
+    Expression<String>? period,
+    Expression<int>? target,
     Expression<DateTime>? updatedAt,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
-      if (dailyTarget != null) 'daily_target': dailyTarget,
-      if (weeklyTarget != null) 'weekly_target': weeklyTarget,
-      if (monthlyTarget != null) 'monthly_target': monthlyTarget,
+      if (period != null) 'period': period,
+      if (target != null) 'target': target,
       if (updatedAt != null) 'updated_at': updatedAt,
     });
   }
 
   GoalsCompanion copyWith({
     Value<int>? id,
-    Value<int>? dailyTarget,
-    Value<int>? weeklyTarget,
-    Value<int>? monthlyTarget,
+    Value<String>? period,
+    Value<int>? target,
     Value<DateTime>? updatedAt,
   }) {
     return GoalsCompanion(
       id: id ?? this.id,
-      dailyTarget: dailyTarget ?? this.dailyTarget,
-      weeklyTarget: weeklyTarget ?? this.weeklyTarget,
-      monthlyTarget: monthlyTarget ?? this.monthlyTarget,
+      period: period ?? this.period,
+      target: target ?? this.target,
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
@@ -1080,14 +1008,11 @@ class GoalsCompanion extends UpdateCompanion<Goal> {
     if (id.present) {
       map['id'] = Variable<int>(id.value);
     }
-    if (dailyTarget.present) {
-      map['daily_target'] = Variable<int>(dailyTarget.value);
+    if (period.present) {
+      map['period'] = Variable<String>(period.value);
     }
-    if (weeklyTarget.present) {
-      map['weekly_target'] = Variable<int>(weeklyTarget.value);
-    }
-    if (monthlyTarget.present) {
-      map['monthly_target'] = Variable<int>(monthlyTarget.value);
+    if (target.present) {
+      map['target'] = Variable<int>(target.value);
     }
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
@@ -1099,9 +1024,8 @@ class GoalsCompanion extends UpdateCompanion<Goal> {
   String toString() {
     return (StringBuffer('GoalsCompanion(')
           ..write('id: $id, ')
-          ..write('dailyTarget: $dailyTarget, ')
-          ..write('weeklyTarget: $weeklyTarget, ')
-          ..write('monthlyTarget: $monthlyTarget, ')
+          ..write('period: $period, ')
+          ..write('target: $target, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
@@ -2475,16 +2399,14 @@ typedef $$DailyTotalsTableProcessedTableManager =
     >;
 typedef $$GoalsTableCreateCompanionBuilder = GoalsCompanion Function({
   Value<int> id,
-  required int dailyTarget,
-  required int weeklyTarget,
-  required int monthlyTarget,
+  required String period,
+  required int target,
   required DateTime updatedAt,
 });
 typedef $$GoalsTableUpdateCompanionBuilder = GoalsCompanion Function({
   Value<int> id,
-  Value<int> dailyTarget,
-  Value<int> weeklyTarget,
-  Value<int> monthlyTarget,
+  Value<String> period,
+  Value<int> target,
   Value<DateTime> updatedAt,
 });
 
@@ -2501,18 +2423,13 @@ class $$GoalsTableFilterComposer extends Composer<_$AppDatabase, $GoalsTable> {
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get dailyTarget => $composableBuilder(
-    column: $table.dailyTarget,
+  ColumnFilters<String> get period => $composableBuilder(
+    column: $table.period,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get weeklyTarget => $composableBuilder(
-    column: $table.weeklyTarget,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<int> get monthlyTarget => $composableBuilder(
-    column: $table.monthlyTarget,
+  ColumnFilters<int> get target => $composableBuilder(
+    column: $table.target,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -2536,18 +2453,13 @@ class $$GoalsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get dailyTarget => $composableBuilder(
-    column: $table.dailyTarget,
+  ColumnOrderings<String> get period => $composableBuilder(
+    column: $table.period,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get weeklyTarget => $composableBuilder(
-    column: $table.weeklyTarget,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<int> get monthlyTarget => $composableBuilder(
-    column: $table.monthlyTarget,
+  ColumnOrderings<int> get target => $composableBuilder(
+    column: $table.target,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -2569,20 +2481,11 @@ class $$GoalsTableAnnotationComposer
   GeneratedColumn<int> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
-  GeneratedColumn<int> get dailyTarget => $composableBuilder(
-    column: $table.dailyTarget,
-    builder: (column) => column,
-  );
+  GeneratedColumn<String> get period =>
+      $composableBuilder(column: $table.period, builder: (column) => column);
 
-  GeneratedColumn<int> get weeklyTarget => $composableBuilder(
-    column: $table.weeklyTarget,
-    builder: (column) => column,
-  );
-
-  GeneratedColumn<int> get monthlyTarget => $composableBuilder(
-    column: $table.monthlyTarget,
-    builder: (column) => column,
-  );
+  GeneratedColumn<int> get target =>
+      $composableBuilder(column: $table.target, builder: (column) => column);
 
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
@@ -2617,29 +2520,25 @@ class $$GoalsTableTableManager
           updateCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
-                Value<int> dailyTarget = const Value.absent(),
-                Value<int> weeklyTarget = const Value.absent(),
-                Value<int> monthlyTarget = const Value.absent(),
+                Value<String> period = const Value.absent(),
+                Value<int> target = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
               }) => GoalsCompanion(
                 id: id,
-                dailyTarget: dailyTarget,
-                weeklyTarget: weeklyTarget,
-                monthlyTarget: monthlyTarget,
+                period: period,
+                target: target,
                 updatedAt: updatedAt,
               ),
           createCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
-                required int dailyTarget,
-                required int weeklyTarget,
-                required int monthlyTarget,
+                required String period,
+                required int target,
                 required DateTime updatedAt,
               }) => GoalsCompanion.insert(
                 id: id,
-                dailyTarget: dailyTarget,
-                weeklyTarget: weeklyTarget,
-                monthlyTarget: monthlyTarget,
+                period: period,
+                target: target,
                 updatedAt: updatedAt,
               ),
           withReferenceMapper: (p0) => p0

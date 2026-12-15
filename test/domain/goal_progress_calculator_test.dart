@@ -89,13 +89,13 @@ void main() {
       expect(progress.remaining, 0);
     });
 
-    test('snapshot combines daily, weekly and monthly totals', () {
+    test('snapshot computes progress for the single active goal', () {
       final sessions = [
         _session(DateTime(2026, 12, 1, 8), 20),
         _session(DateTime(2026, 12, 14, 8), 30),
         _session(DateTime(2026, 12, 19, 8), 10),
       ];
-      final goals = GoalTargets(daily: 50, weekly: 300, monthly: 1200);
+      const goals = GoalTargets(period: GoalPeriod.weekly, target: 300);
 
       final snapshot = calculator.snapshot(
         date: const LocalDate(2026, 12, 20),
@@ -103,10 +103,21 @@ void main() {
         sessions: sessions,
       );
 
-      expect(snapshot.daily.achieved, 0);
-      expect(snapshot.weekly.achieved, 40);
-      expect(snapshot.monthly.achieved, 60);
+      expect(snapshot.hasGoal, isTrue);
+      expect(snapshot.progress!.achieved, 40);
+      expect(snapshot.progress!.target, 300);
       expect(snapshot.goals, goals);
+    });
+
+    test('snapshot returns no progress when no goal is set', () {
+      final snapshot = calculator.snapshot(
+        date: const LocalDate(2026, 12, 20),
+        goals: const GoalTargets.none(),
+        sessions: const [],
+      );
+
+      expect(snapshot.hasGoal, isFalse);
+      expect(snapshot.progress, isNull);
     });
 
     test('rejects non-positive targets', () {

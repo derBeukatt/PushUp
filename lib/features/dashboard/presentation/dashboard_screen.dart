@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../data/repositories/workout_repository_provider.dart';
 import '../../../domain/models/enums.dart';
+import '../../../domain/models/goal_progress.dart';
+import '../../../domain/models/goal_targets.dart';
 
 /// Home dashboard. Shows real totals and streak from the local database.
 class DashboardScreen extends ConsumerWidget {
@@ -20,21 +22,17 @@ class DashboardScreen extends ConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('Could not load dashboard: $e')),
         data: (data) {
-          final dailyProgress = data.goals.daily == 0
-              ? 0.0
-              : (data.todayTotal / data.goals.daily).clamp(0.0, 1.0);
-          final weeklyProgress = data.goals.weekly == 0
-              ? 0.0
-              : (data.weekTotal / data.goals.weekly).clamp(0.0, 1.0);
-          final monthlyProgress = data.goals.monthly == 0
-              ? 0.0
-              : (data.monthTotal / data.goals.monthly).clamp(0.0, 1.0);
-
           final vacationLabel = switch (data.activeVacation?.mode) {
             VacationMode.vacation => 'Vacation mode active',
             VacationMode.sickness => 'Sickness mode active',
             null => null,
           };
+
+          final goal = data.goals;
+          final goalProgress = data.goalProgress;
+          final todayUnit = goal.period == GoalPeriod.daily && goal.target != null
+              ? '/ ${goal.target}'
+              : 'reps';
 
           return ListView(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
@@ -88,7 +86,7 @@ class DashboardScreen extends ConsumerWidget {
                     child: _MetricCard(
                       label: 'Today',
                       value: '${data.todayTotal}',
-                      unit: '/ ${data.goals.daily}',
+                      unit: todayUnit,
                       icon: Icons.sports_gymnastics_rounded,
                       accent: colors.primary,
                     ),
@@ -108,15 +106,11 @@ class DashboardScreen extends ConsumerWidget {
               const SizedBox(height: 16),
               _GoalProgressCard(
                 onOpenSettings: () => context.go('/settings'),
-                todayValue: data.todayTotal,
-                todayTarget: data.goals.daily,
-                todayProgress: dailyProgress,
-                weekValue: data.weekTotal,
-                weekTarget: data.goals.weekly,
-                weekProgress: weeklyProgress,
-                monthValue: data.monthTotal,
-                monthTarget: data.goals.monthly,
-                monthProgress: monthlyProgress,
+                goal: goal,
+                progress: goalProgress,
+                todayTotal: data.todayTotal,
+                weekTotal: data.weekTotal,
+                monthTotal: data.monthTotal,
               ),
               const SizedBox(height: 16),
               _RecentSessionsCard(
@@ -313,31 +307,26 @@ class _MetricCard extends StatelessWidget {
 class _GoalProgressCard extends StatelessWidget {
   const _GoalProgressCard({
     required this.onOpenSettings,
-    required this.todayValue,
-    required this.todayTarget,
-    required this.todayProgress,
-    required this.weekValue,
-    required this.weekTarget,
-    required this.weekProgress,
-    required this.monthValue,
-    required this.monthTarget,
-    required this.monthProgress,
+    required this.goal,
+    required this.progress,
+    required this.todayTotal,
+    required this.weekTotal,
+    required this.monthTotal,
   });
 
   final VoidCallback onOpenSettings;
-  final int todayValue;
-  final int todayTarget;
-  final double todayProgress;
-  final int weekValue;
-  final int weekTarget;
-  final double weekProgress;
-  final int monthValue;
-  final int monthTarget;
-  final double monthProgress;
+  final GoalTargets goal;
+  final GoalProgress? progress;
+  final int todayTotal;
+  final int weekTotal;
+  final int monthTotal;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final hasGoal = goal.isSet && progress != null;
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -354,32 +343,48 @@ class _GoalProgressCard extends StatelessWidget {
                 ),
                 TextButton(
                   onPressed: onOpenSettings,
-                  child: const Text('Set goals'),
+                  child: Text(hasGoal ? 'Change goal' : 'Set goal'),
                 ),
               ],
             ),
             const SizedBox(height: 10),
-            _ProgressRow(
-              label: 'Daily',
-              value: '$todayValue / $todayTarget',
-              progress: todayProgress,
-            ),
-            const SizedBox(height: 12),
-            _ProgressRow(
-              label: 'Weekly',
-              value: '$weekValue / $weekTarget',
-              progress: weekProgress,
-            ),
-            const SizedBox(height: 12),
-            _ProgressRow(
-              label: 'Monthly',
-              value: '$monthValue / $monthTarget',
-              progress: monthProgress,
-            ),
+            if (!hasGoal)
+              Text(
+                'No goal set yet. Choose a daily, weekly, or monthly goal to track your progress.',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                  height: 1.4,
+                ),
+              )
+            else ...[
+              _ProgressRow(
+                label: goal.period!.label,
+                value: '${progress!.achieved} / ${progress!.target}',
+                progress: progress!.fraction,
+              ),
+              const SizedBox(height: 10),
+              Text(
+                _supportingText(),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+            ],
           ],
         ),
       ),
     );
+  }
+
+  String _supportingText() {
+    switch (goal.period!) {
+      case GoalPeriod.daily:
+        return 'Today: $todayTotal reps';
+      case GoalPeriod.weekly:
+        return 'This week: $weekTotal reps · Today: $todayTotal reps';
+      case GoalPeriod.monthly:
+        return 'This month: $monthTotal reps · This week: $weekTotal reps';
+    }
   }
 }
 

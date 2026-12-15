@@ -19,9 +19,10 @@ void main() {
       await db.close();
     });
 
-    test('seeds default goals and streak state', () async {
+    test('starts with no goal configured by default', () async {
       final goals = await repo.getGoals();
       expect(goals, defaultGoalTargets);
+      expect(goals.isSet, isFalse);
 
       final streakRow = await db.select(db.streakStates).getSingle();
       expect(streakRow.currentStreak, 0);
@@ -56,7 +57,7 @@ void main() {
       final endedAt = DateTime.now();
       final startedAt = endedAt.subtract(const Duration(minutes: 3));
 
-      await repo.saveGoals(GoalTargets(daily: 10, weekly: 50, monthly: 200));
+      await repo.saveGoals(const GoalTargets(period: GoalPeriod.daily, target: 10));
       await repo.saveCompletedSession(
         startedAt: startedAt,
         endedAt: endedAt,

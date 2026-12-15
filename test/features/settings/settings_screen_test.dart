@@ -15,8 +15,9 @@ void main() {
         overrides: [
           themeModeProvider.overrideWith(ThemeModeNotifier.new),
           goalsProvider.overrideWith(
-            (ref) =>
-                Stream.value(GoalTargets(daily: 42, weekly: 210, monthly: 900)),
+            (ref) => Stream.value(
+              const GoalTargets(period: GoalPeriod.daily, target: 42),
+            ),
           ),
           vacationPeriodsProvider.overrideWith((ref) => Stream.value(const [])),
           savedSensitivityProvider.overrideWith(
@@ -35,7 +36,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Settings'), findsOneWidget);
-    expect(find.text('42'), findsOneWidget);
+    expect(find.text('Daily goal'), findsOneWidget);
+    expect(find.text('42 push-ups per day'), findsOneWidget);
     expect(find.text('01:15', skipOffstage: false), findsOneWidget);
     expect(find.text('strict', skipOffstage: false), findsOneWidget);
     expect(
