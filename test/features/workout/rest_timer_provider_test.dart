@@ -87,8 +87,14 @@ void main() {
     expect(container.read(restTimerProvider).timer.isRunning, isTrue);
 
     // Repeated starts restart the rest timer but trigger no side effects.
+    rest.adjustSeconds(-15);
     rest.start();
     rest.start();
+    expect(
+      container.read(restTimerProvider).timer.duration,
+      const Duration(seconds: 60),
+    );
+    expect(container.read(restTimerProvider).expired, isFalse);
     expect(container.read(repDetectorProvider).isPaused, isFalse);
     expect(container.read(restTimerProvider).timer.isRunning, isTrue);
 
@@ -170,6 +176,39 @@ void main() {
 
       rest.tick(DateTime.now().add(const Duration(minutes: 2)));
 
+      expect(pauseContainer.read(restTimerProvider).expired, isTrue);
+      expect(workoutTimer.isRunning, isTrue);
+    });
+
+    test('repeated starts restart timer and pause behavior every time', () {
+      final rest = pauseContainer.read(restTimerProvider.notifier);
+      final workoutTimer = pauseContainer
+          .read(repDetectorProvider)
+          .workoutTimer;
+
+      rest.start();
+      rest.adjustSeconds(15);
+      rest.start();
+      final restState = pauseContainer.read(restTimerProvider);
+      expect(restState.timer.duration, const Duration(seconds: 60));
+      expect(restState.expired, isFalse);
+      expect(restState.timer.isRunning, isTrue);
+      expect(workoutTimer.isRunning, isFalse);
+
+      // Resuming the workout during rest does not disable the setting:
+      // starting the rest timer again re-applies the pause behavior.
+      pauseContainer
+          .read(repDetectorProvider.notifier)
+          .setWorkoutPausedForRest(false);
+      expect(workoutTimer.isRunning, isTrue);
+
+      rest.start();
+      expect(workoutTimer.isRunning, isFalse);
+
+      // Repeated starts still let expiry resume the workout.
+      rest.start();
+      rest.start();
+      rest.tick(DateTime.now().add(const Duration(minutes: 2)));
       expect(pauseContainer.read(restTimerProvider).expired, isTrue);
       expect(workoutTimer.isRunning, isTrue);
     });

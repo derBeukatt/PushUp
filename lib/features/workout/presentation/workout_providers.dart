@@ -75,10 +75,15 @@ class RestTimerNotifier extends StateNotifier<RestTimerStateData> {
     final timer = _freshTimer()..start(DateTime.now());
     state = RestTimerStateData(timer: timer);
 
-    if (_ref.read(savedWorkoutRestBehaviorProvider) ==
-        WorkoutRestBehavior.pause) {
+    final behavior = _ref.read(savedWorkoutRestBehaviorProvider);
+    if (behavior == WorkoutRestBehavior.pause) {
+      // Re-applying the pause on every start makes repeated presses restart
+      // the complete pause behavior, even if the workout was resumed mid-rest.
       _pausedWorkoutForRest = true;
       _ref.read(repDetectorProvider.notifier).setWorkoutPausedForRest(true);
+    } else if (_pausedWorkoutForRest) {
+      _pausedWorkoutForRest = false;
+      _ref.read(repDetectorProvider.notifier).setWorkoutPausedForRest(false);
     }
 
     _scheduleTick();
