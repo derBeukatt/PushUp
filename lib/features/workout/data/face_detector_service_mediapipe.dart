@@ -24,6 +24,9 @@ class MediaPipeFaceDetectorService implements FaceDetectorService {
       FaceDetectorOptions(
         model: VisionModels.faceDetector,
         runningMode: RunningMode.image,
+        // Slightly below MediaPipe's 0.5 default so quick head movement and
+        // imperfect lighting do not produce single-frame detection dropouts.
+        minDetectionConfidence: 0.4,
       ),
     );
     developer.log('MediaPipe FaceDetector initialized', name: 'MediaPipeFaceDetector');

@@ -90,18 +90,19 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
       body: SafeArea(
         child: Column(
           children: [
-            // Camera preview + detection overlay.
+            // Live camera while no face is visible; opaque workout graphic
+            // (with the rep counter) fades in once a face is confirmed.
             Expanded(
               flex: 3,
-              child: _CameraView(
+              child: _WorkoutStage(
                 controller: ref.read(cameraServiceProvider).controller,
                 isInitialized: ref.read(cameraServiceProvider).isInitialized,
-                onCameraError: () {
-                  setState(() => _cameraInitError = true);
-                },
+                faceVisible: workoutState.faceVisible,
+                workoutState: workoutState,
               ),
             ),
-            if (_cameraInitError || workoutState.error != null)
+            if (_cameraInitError || workoutState.error != null) ...[
+              const SizedBox(height: 8),
               _CameraErrorBar(
                 message:
                     workoutState.error ??
@@ -112,17 +113,11 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
                   ref.read(repDetectorProvider.notifier).startSession();
                 },
               ),
+            ],
             // Session status bar.
+            const SizedBox(height: 10),
             _SessionBar(workoutState: workoutState),
-            const SizedBox(height: 10),
-            // Big rep counter.
-            _RepCounter(
-              count: workoutState.repCount,
-              phase: workoutState.phase,
-              status: workoutState.status,
-              justCounted: workoutState.result.repJustCounted,
-            ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             // Calibration / detection hint.
             _DetectionHint(workoutState: workoutState),
             const SizedBox(height: 14),
@@ -176,31 +171,92 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
   }
 }
 
-class _CameraView extends StatelessWidget {
-  const _CameraView({
+class _WorkoutStage extends StatelessWidget {
+  const _WorkoutStage({
     required this.controller,
     required this.isInitialized,
-    required this.onCameraError,
+    required this.faceVisible,
+    required this.workoutState,
   });
 
   final CameraController? controller;
   final bool isInitialized;
-  final VoidCallback onCameraError;
+  final bool faceVisible;
+  final RepDetectorState workoutState;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final ready = controller != null && isInitialized;
+
+    return ClipRect(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          // Camera layer: only revealed while no face is detected.
+          _CameraPreviewLayer(
+            controller: controller,
+            isInitialized: isInitialized,
+            workoutState: workoutState,
+          ),
+          if (ready)
+            IgnorePointer(
+              ignoring: faceVisible,
+              child: ExcludeSemantics(
+                excluding: faceVisible,
+                child: AnimatedOpacity(
+                  opacity: faceVisible ? 1 : 0,
+                  duration: const Duration(milliseconds: 420),
+                  curve: Curves.easeOutCubic,
+                  child: AnimatedScale(
+                    scale: faceVisible ? 1 : 0.94,
+                    duration: const Duration(milliseconds: 420),
+                    curve: Curves.easeOutCubic,
+                    child: _WorkoutGraphicOverlay(workoutState: workoutState),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CameraPreviewLayer extends StatelessWidget {
+  const _CameraPreviewLayer({
+    required this.controller,
+    required this.isInitialized,
+    required this.workoutState,
+  });
+
+  final CameraController? controller;
+  final bool isInitialized;
+  final RepDetectorState workoutState;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
 
     if (controller == null || !isInitialized) {
       return Container(
         color: colors.surfaceContainerHighest,
-        child: const Center(
+        child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.videocam_off_rounded, size: 52),
-              SizedBox(height: 12),
-              Text('Initializing camera…'),
+              Icon(
+                Icons.videocam_off_rounded,
+                size: 52,
+                color: colors.onSurfaceVariant,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Initializing camera…',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
             ],
           ),
         ),
@@ -208,6 +264,13 @@ class _CameraView extends StatelessWidget {
     }
 
     final previewSize = controller!.value.previewSize;
+    final hint = switch (workoutState.status) {
+      DetectorStatus.noFace => 'No face detected — move into frame',
+      DetectorStatus.paused => 'Paused — resume to continue',
+      DetectorStatus.calibrating => 'Finding your face…',
+      DetectorStatus.counting => 'Keep moving into frame',
+    };
+
     return ColoredBox(
       color: Colors.black,
       child: Stack(
@@ -228,36 +291,366 @@ class _CameraView extends StatelessWidget {
             )
           else
             Center(child: CameraPreview(controller!)),
-          // Face detection overlay (bounding box drawn by ML Kit results).
-          // The bounding box is not wired to live detections in this milestone;
-          // the placeholder keeps the layout reserved for the next polish pass.
-          const _FaceOverlayPlaceholder(),
+          const IgnorePointer(
+            child: CustomPaint(
+              painter: _CornerBracketsPainter(
+                color: Colors.white70,
+                inset: 22,
+                length: 30,
+                strokeWidth: 3,
+              ),
+            ),
+          ),
+          // Gradient scrim keeps the hint readable over any camera image.
+          const IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.center,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.transparent, Colors.black54],
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: 14,
+            left: 14,
+            child: _RepCountPill(count: workoutState.repCount),
+          ),
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: 18,
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 9,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.62),
+                  borderRadius: BorderRadius.circular(99),
+                  border: Border.all(color: Colors.white24),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.center_focus_strong_rounded,
+                      size: 16,
+                      color: Colors.white70,
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        hint,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
   }
 }
 
-class _FaceOverlayPlaceholder extends StatelessWidget {
-  const _FaceOverlayPlaceholder();
+class _RepCountPill extends StatelessWidget {
+  const _RepCountPill({required this.count});
+
+  final int count;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
     return Container(
-      color: Colors.black.withValues(alpha: 0.25),
-      child: Center(
-        child: Container(
-          width: 160,
-          height: 160,
-          decoration: BoxDecoration(
-            border: Border.all(color: colors.primary, width: 2.5),
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: const Icon(Icons.face_rounded, color: Colors.white, size: 48),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(color: Colors.white24),
+      ),
+      child: Text(
+        '$count reps',
+        style: theme.textTheme.labelMedium?.copyWith(
+          color: Colors.white,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.4,
         ),
       ),
     );
+  }
+}
+
+class _WorkoutGraphicOverlay extends StatelessWidget {
+  const _WorkoutGraphicOverlay({required this.workoutState});
+
+  final RepDetectorState workoutState;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final accent = colors.primary;
+    final counting = workoutState.status == DetectorStatus.counting;
+    final justCounted = counting && workoutState.result.repJustCounted;
+
+    final phaseLabel = switch (workoutState.status) {
+      DetectorStatus.counting =>
+        workoutState.phase == RepPhase.down ? 'DOWN' : 'UP',
+      DetectorStatus.calibrating => 'CALIBRATING',
+      DetectorStatus.paused => 'PAUSED',
+      DetectorStatus.noFace => 'GET READY',
+    };
+
+    final caption = switch (workoutState.status) {
+      DetectorStatus.counting => 'Face detected — keep going',
+      DetectorStatus.calibrating => 'Hold the top position to calibrate',
+      DetectorStatus.paused => 'Session paused',
+      DetectorStatus.noFace => 'Move into frame',
+    };
+
+    final progress = counting
+        ? workoutState.result.progressTowardDown.clamp(0.0, 1.0)
+        : 0.0;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            const Color(0xFF0E131A),
+            Color.lerp(const Color(0xFF0E131A), accent, 0.16)!,
+            const Color(0xFF0E131A),
+          ],
+          stops: const [0.0, 0.55, 1.0],
+        ),
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          // Concentric glow rings give the overlay a focused workout feel.
+          Center(
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                _GlowRing(
+                  size: 330,
+                  color: Colors.white.withValues(alpha: 0.05),
+                ),
+                _GlowRing(size: 270, color: accent.withValues(alpha: 0.14)),
+                _GlowRing(
+                  size: 220,
+                  color: Colors.white.withValues(alpha: 0.06),
+                ),
+              ],
+            ),
+          ),
+          IgnorePointer(
+            child: CustomPaint(
+              painter: _CornerBracketsPainter(
+                color: accent.withValues(alpha: 0.55),
+                inset: 22,
+                length: 30,
+                strokeWidth: 3,
+              ),
+            ),
+          ),
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AnimatedScale(
+                      scale: justCounted ? 1.08 : 1.0,
+                      duration: const Duration(milliseconds: 160),
+                      curve: Curves.easeOutBack,
+                      child: Container(
+                        width: 196,
+                        height: 196,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: const Color(0xFF151C26),
+                          border: Border.all(
+                            color: accent.withValues(alpha: 0.65),
+                            width: 2,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: accent.withValues(alpha: 0.28),
+                              blurRadius: 44,
+                              spreadRadius: 2,
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 220),
+                              child: Text(
+                                phaseLabel,
+                                key: ValueKey(phaseLabel),
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: accent,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 2.4,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 220),
+                              transitionBuilder: (child, animation) =>
+                                  ScaleTransition(
+                                    scale: animation,
+                                    child: FadeTransition(
+                                      opacity: animation,
+                                      child: child,
+                                    ),
+                                  ),
+                              child: Text(
+                                '${workoutState.repCount}',
+                                key: ValueKey(workoutState.repCount),
+                                style: theme.textTheme.displayLarge?.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: -2,
+                                  height: 1.05,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              'reps',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: Colors.white70,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 1.2,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                    SizedBox(
+                      width: 220,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(99),
+                        child: LinearProgressIndicator(
+                          value: progress,
+                          minHeight: 6,
+                          backgroundColor: Colors.white.withValues(alpha: 0.12),
+                          valueColor: AlwaysStoppedAnimation<Color>(accent),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      caption,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: Colors.white60,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.3,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GlowRing extends StatelessWidget {
+  const _GlowRing({required this.size, required this.color});
+
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: color, width: 1.5),
+      ),
+    );
+  }
+}
+
+class _CornerBracketsPainter extends CustomPainter {
+  const _CornerBracketsPainter({
+    required this.color,
+    required this.inset,
+    required this.length,
+    required this.strokeWidth,
+  });
+
+  final Color color;
+  final double inset;
+  final double length;
+  final double strokeWidth;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final left = inset;
+    final top = inset;
+    final right = size.width - inset;
+    final bottom = size.height - inset;
+    if (right <= left || bottom <= top) return;
+
+    final path = Path()
+      // Top-left
+      ..moveTo(left, top + length)
+      ..lineTo(left, top)
+      ..lineTo(left + length, top)
+      // Top-right
+      ..moveTo(right - length, top)
+      ..lineTo(right, top)
+      ..lineTo(right, top + length)
+      // Bottom-right
+      ..moveTo(right, bottom - length)
+      ..lineTo(right, bottom)
+      ..lineTo(right - length, bottom)
+      // Bottom-left
+      ..moveTo(left + length, bottom)
+      ..lineTo(left, bottom)
+      ..lineTo(left, bottom - length);
+
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _CornerBracketsPainter oldDelegate) {
+    return oldDelegate.color != color ||
+        oldDelegate.inset != inset ||
+        oldDelegate.length != length ||
+        oldDelegate.strokeWidth != strokeWidth;
   }
 }
 
@@ -365,66 +758,6 @@ class _SessionBar extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _RepCounter extends StatelessWidget {
-  const _RepCounter({
-    required this.count,
-    required this.phase,
-    required this.status,
-    required this.justCounted,
-  });
-
-  final int count;
-  final RepPhase phase;
-  final DetectorStatus status;
-  final bool justCounted;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-
-    final counting = status == DetectorStatus.counting;
-
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 150),
-      curve: Curves.easeOut,
-      transform: Matrix4.diagonal3Values(
-        justCounted && counting ? 1.12 : 1.0,
-        justCounted && counting ? 1.12 : 1.0,
-        1.0,
-      ),
-      child: Column(
-        children: [
-          Text(
-            counting ? (phase == RepPhase.down ? 'Down' : 'Up') : '—',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: colors.primary,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 2,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            count.toString(),
-            style: theme.textTheme.displaySmall?.copyWith(
-              fontWeight: FontWeight.w900,
-              color: colors.onSurface,
-              letterSpacing: -2,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'reps',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: colors.onSurfaceVariant,
-            ),
-          ),
-        ],
       ),
     );
   }

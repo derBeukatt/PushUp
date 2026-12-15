@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/legacy.dart';
 
 import '../../../data/repositories/workout_repository_provider.dart';
 import '../../settings/presentation/settings_providers.dart';
+import '../domain/face_presence_stabilizer.dart';
 import '../domain/rep_detector.dart';
 import '../domain/rest_timer.dart';
 import '../data/camera_service.dart';
@@ -146,6 +147,8 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
   StreamSubscription<CameraImage>? _frameSubscription;
   CameraService? _cameraService;
   FaceDetectorService? _faceDetector;
+  FacePresenceStabilizer _facePresence = FacePresenceStabilizer();
+  double? _lastFaceMetric;
 
   @override
   RepDetectorState build() {
@@ -197,6 +200,8 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
     final detector = RepDetector(
       sensitivity: ref.read(workoutSensitivityProvider),
     );
+    _facePresence = FacePresenceStabilizer();
+    _lastFaceMetric = null;
 
     state = RepDetectorState(
       detector: detector,
@@ -218,9 +223,29 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
         try {
           final faces = await faceDetector.detect(image);
           final now = DateTime.now();
-          final faceMetric = faces.isNotEmpty ? _faceArea(faces.first) : null;
+          final rawMetric = faces.isNotEmpty ? _faceArea(faces.first) : null;
 
-          final result = state.detector.detect(faceMetric: faceMetric, now: now);
+          // Debounce presence so brief detector dropouts do not flip the
+          // stage UI or interrupt a rep that is already in progress.
+          final faceVisible = _facePresence.update(
+            hasFace: rawMetric != null,
+            now: now,
+          );
+
+          double? detectorMetric;
+          if (faceVisible) {
+            if (rawMetric != null) _lastFaceMetric = rawMetric;
+            // While within the exit grace window keep feeding the last known
+            // metric so the rep detector does not reset its down phase.
+            detectorMetric = rawMetric ?? _lastFaceMetric;
+          } else {
+            _lastFaceMetric = null;
+          }
+
+          final result = state.detector.detect(
+            faceMetric: detectorMetric,
+            now: now,
+          );
 
           state = state.copyWith(
             result: result,
@@ -229,6 +254,7 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
             phase: result.phase,
             baseline: result.baseline,
             lastUpdate: now,
+            faceVisible: faceVisible,
             error: null,
           );
         } catch (error) {
@@ -251,6 +277,7 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
     state = state.copyWith(
       isSessionActive: false,
       status: DetectorStatus.paused,
+      faceVisible: false,
     );
   }
 
@@ -280,6 +307,8 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
     await _faceDetector?.dispose();
     _cameraService = null;
     _faceDetector = null;
+    _facePresence.reset();
+    _lastFaceMetric = null;
   }
 
   /// Manually adjust the displayed rep count (correction UI).
@@ -328,6 +357,7 @@ class RepDetectorState {
     this.sessionStartedAt,
     this.lastUpdate,
     this.error,
+    this.faceVisible = false,
   });
 
   final RepDetector detector;
@@ -340,6 +370,10 @@ class RepDetectorState {
   final DateTime? sessionStartedAt;
   final DateTime? lastUpdate;
   final String? error;
+
+  /// Stabilized face presence, used to switch between the camera preview and
+  /// the workout graphic overlay without flicker.
+  final bool faceVisible;
 
   /// Last processed detection result (kept for the overlay progress).
   final RepDetectorResult result;
@@ -356,6 +390,7 @@ class RepDetectorState {
     DateTime? lastUpdate,
     String? error,
     RepDetectorResult? result,
+    bool? faceVisible,
   }) {
     return RepDetectorState(
       detector: detector ?? this.detector,
@@ -369,6 +404,7 @@ class RepDetectorState {
       lastUpdate: lastUpdate ?? this.lastUpdate,
       error: error ?? this.error,
       result: result ?? this.result,
+      faceVisible: faceVisible ?? this.faceVisible,
     );
   }
 }
