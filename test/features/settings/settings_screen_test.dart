@@ -6,6 +6,7 @@ import 'package:pushup_tracker/data/repositories/workout_repository_provider.dar
 import 'package:pushup_tracker/domain/models/goal_targets.dart';
 import 'package:pushup_tracker/features/workout/domain/rep_counting_mode.dart';
 import 'package:pushup_tracker/features/workout/domain/rep_detector.dart';
+import 'package:pushup_tracker/features/workout/domain/workout_rest_behavior.dart';
 import 'package:pushup_tracker/features/settings/presentation/settings_providers.dart';
 import 'package:pushup_tracker/features/settings/presentation/settings_screen.dart';
 
@@ -29,6 +30,11 @@ void main() {
           ),
           savedRestSecondsProvider.overrideWith(
             () => SavedValueNotifier<int>(75),
+          ),
+          savedWorkoutRestBehaviorProvider.overrideWith(
+            () => SavedValueNotifier<WorkoutRestBehavior>(
+              WorkoutRestBehavior.pause,
+            ),
           ),
           hapticsEnabledProvider.overrideWith(
             () => SavedValueNotifier<bool>(false),
@@ -60,6 +66,26 @@ void main() {
     expect(
       find.text('Haptics on timer finish', skipOffstage: false),
       findsOneWidget,
+    );
+    expect(
+      find.text('Workout time during rest', skipOffstage: false),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Pause — workout time pauses during rest', skipOffstage: false),
+      findsOneWidget,
+    );
+  });
+
+  test('parses workout rest behavior with default fallback', () {
+    expect(parseWorkoutRestBehavior('pause'), WorkoutRestBehavior.pause);
+    expect(
+      parseWorkoutRestBehavior('keepRunning'),
+      WorkoutRestBehavior.keepRunning,
+    );
+    expect(
+      parseWorkoutRestBehavior('unknown'),
+      WorkoutRestBehavior.keepRunning,
     );
   });
 }

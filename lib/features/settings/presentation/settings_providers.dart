@@ -5,12 +5,14 @@ import '../../../app/theme/theme_mode_provider.dart';
 import '../../../data/repositories/workout_repository_provider.dart';
 import '../../workout/domain/rep_counting_mode.dart';
 import '../../workout/domain/rep_detector.dart';
+import '../../workout/domain/workout_rest_behavior.dart';
 
 /// Preference keys stored in Drift `app_settings`.
 abstract final class PrefKeys {
   static const themeMode = 'theme_mode';
   static const sensitivity = 'detection_sensitivity';
   static const repCountingMode = 'rep_counting_mode';
+  static const workoutRestBehavior = 'workout_rest_behavior';
   static const restSeconds = 'rest_seconds';
   static const haptics = 'haptics_enabled';
 
@@ -42,6 +44,13 @@ final settingsBootstrapProvider = FutureProvider<void>((ref) async {
         .set(parseRepCountingMode(countingMode));
   }
 
+  final restBehavior = await repo.getSetting(PrefKeys.workoutRestBehavior);
+  if (restBehavior != null) {
+    ref
+        .read(savedWorkoutRestBehaviorProvider.notifier)
+        .set(parseWorkoutRestBehavior(restBehavior));
+  }
+
   final rest = await repo.getSetting(PrefKeys.restSeconds);
   if (rest != null) {
     ref.read(savedRestSecondsProvider.notifier).set(parseRestSeconds(rest));
@@ -63,6 +72,17 @@ final savedSensitivityProvider =
 final savedRepCountingModeProvider =
     NotifierProvider<SavedValueNotifier<RepCountingMode>, RepCountingMode>(
       () => SavedValueNotifier<RepCountingMode>(RepCountingMode.auto),
+    );
+
+/// Persisted workout/rest timer behavior. Applied when the rest timer starts.
+final savedWorkoutRestBehaviorProvider =
+    NotifierProvider<
+      SavedValueNotifier<WorkoutRestBehavior>,
+      WorkoutRestBehavior
+    >(
+      () => SavedValueNotifier<WorkoutRestBehavior>(
+        WorkoutRestBehavior.keepRunning,
+      ),
     );
 
 /// Persisted rest-timer duration (seconds, >= 15).
@@ -96,6 +116,13 @@ RepCountingMode parseRepCountingMode(String value) {
   return RepCountingMode.values.firstWhere(
     (m) => m.name == value,
     orElse: () => RepCountingMode.auto,
+  );
+}
+
+WorkoutRestBehavior parseWorkoutRestBehavior(String value) {
+  return WorkoutRestBehavior.values.firstWhere(
+    (b) => b.name == value,
+    orElse: () => WorkoutRestBehavior.keepRunning,
   );
 }
 

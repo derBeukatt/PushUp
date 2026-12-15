@@ -10,6 +10,7 @@ import '../../../domain/models/vacation_period.dart';
 import '../../../domain/services/vacation_calendar.dart';
 import '../../workout/domain/rep_counting_mode.dart';
 import '../../workout/domain/rep_detector.dart';
+import '../../workout/domain/workout_rest_behavior.dart';
 import 'settings_providers.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -25,6 +26,7 @@ class SettingsScreen extends ConsumerWidget {
     final sensitivity = ref.watch(savedSensitivityProvider);
     final countingMode = ref.watch(savedRepCountingModeProvider);
     final restSeconds = ref.watch(savedRestSecondsProvider);
+    final restBehavior = ref.watch(savedWorkoutRestBehaviorProvider);
     final haptics = ref.watch(hapticsEnabledProvider);
     final today = LocalDate.fromDateTime(DateTime.now());
 
@@ -213,6 +215,21 @@ class SettingsScreen extends ConsumerWidget {
                   subtitle: 'Default pause during a workout',
                   trailing: _StatusPill(label: _formatSeconds(restSeconds)),
                   onTap: () => _editRestSeconds(context, ref, restSeconds),
+                ),
+                const Divider(indent: 64),
+                _SettingTile(
+                  icon: Icons.hourglass_bottom_rounded,
+                  title: 'Workout time during rest',
+                  subtitle: restBehavior == WorkoutRestBehavior.keepRunning
+                      ? 'Default — workout time keeps running during rest'
+                      : 'Pause — workout time pauses during rest',
+                  trailing: _StatusPill(
+                    label: restBehavior == WorkoutRestBehavior.keepRunning
+                        ? 'Default'
+                        : 'Pause',
+                  ),
+                  onTap: () =>
+                      _editWorkoutRestBehavior(context, ref, restBehavior),
                 ),
                 const Divider(indent: 64),
                 _SettingTile(
@@ -405,6 +422,67 @@ class SettingsScreen extends ConsumerWidget {
       _showMessage(
         context,
         'Rep counting set to ${next == RepCountingMode.auto ? 'Auto' : 'Manual'}.',
+      );
+    }
+  }
+
+  static Future<void> _editWorkoutRestBehavior(
+    BuildContext context,
+    WidgetRef ref,
+    WorkoutRestBehavior current,
+  ) async {
+    final next = await showDialog<WorkoutRestBehavior>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Workout time during rest'),
+        children: [
+          for (final option in WorkoutRestBehavior.values)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, option),
+              child: Row(
+                children: [
+                  Icon(
+                    option == current
+                        ? Icons.radio_button_checked_rounded
+                        : Icons.radio_button_unchecked_rounded,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          option == WorkoutRestBehavior.keepRunning
+                              ? 'Default'
+                              : 'Pause',
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          option == WorkoutRestBehavior.keepRunning
+                              ? 'Workout time keeps running during rest.'
+                              : 'Workout time pauses while resting.',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+    if (next == null || next == current || !context.mounted) return;
+    ref.read(savedWorkoutRestBehaviorProvider.notifier).set(next);
+    await ref
+        .read(workoutRepositoryProvider)
+        .saveSetting(PrefKeys.workoutRestBehavior, next.name);
+    if (context.mounted) {
+      _showMessage(
+        context,
+        'Workout time during rest set to '
+        '${next == WorkoutRestBehavior.keepRunning ? 'Default' : 'Pause'}.',
       );
     }
   }
