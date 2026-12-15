@@ -25,6 +25,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
   bool _pausedForLifecycle = false;
   late final RepDetectorNotifier _repDetectorNotifier;
   Timer? _elapsedTicker;
+  int? _lastElapsedSecond;
 
   @override
   void initState() {
@@ -37,13 +38,20 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
         _repDetectorNotifier.startSession();
       }
     });
-    // Manual mode gets no camera frames to trigger rebuilds, so refresh the
-    // elapsed session timer once per second while a session is active.
-    _elapsedTicker = Timer.periodic(const Duration(seconds: 1), (_) {
+    // Manual mode gets no camera frames to trigger rebuilds. Poll at a
+    // sub-second cadence and rebuild only when the displayed second changes,
+    // so the timer ticks promptly instead of waiting for the next 1s phase.
+    _elapsedTicker = Timer.periodic(const Duration(milliseconds: 200), (_) {
       if (!mounted) return;
-      if (ref.read(repDetectorProvider).isSessionActive) {
-        setState(() {});
-      }
+      final state = ref.read(repDetectorProvider);
+      if (!state.isSessionActive) return;
+      final startedAt = state.sessionStartedAt;
+      final elapsedSecond = startedAt == null
+          ? 0
+          : DateTime.now().difference(startedAt).inSeconds;
+      if (elapsedSecond == _lastElapsedSecond) return;
+      _lastElapsedSecond = elapsedSecond;
+      setState(() {});
     });
   }
 
