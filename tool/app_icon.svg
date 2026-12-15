@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#080B10"/>
+      <stop offset="0.55" stop-color="#0E141D"/>
+      <stop offset="1" stop-color="#1A2230"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.48" r="0.55">
+      <stop offset="0" stop-color="#FF6B35" stop-opacity="0.34"/>
+      <stop offset="0.58" stop-color="#FF6B35" stop-opacity="0.10"/>
+      <stop offset="1" stop-color="#FF6B35" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ring" x1="0.16" y1="0.12" x2="0.84" y2="0.9">
+      <stop offset="0" stop-color="#FFB877"/>
+      <stop offset="0.42" stop-color="#FF7A3F"/>
+      <stop offset="1" stop-color="#E53F1B"/>
+    </linearGradient>
+    <linearGradient id="figure" gradientUnits="userSpaceOnUse" x1="250" y1="300" x2="820" y2="710">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#FFE8DC"/>
+    </linearGradient>
+    <filter id="softGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="30"/>
+    </filter>
+  </defs>
+
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <circle cx="512" cy="500" r="470" fill="url(#glow)"/>
+  <circle cx="512" cy="500" r="330" fill="none" stroke="#FF6B35" stroke-opacity="0.34" stroke-width="74" filter="url(#softGlow)"/>
+  <circle cx="512" cy="500" r="330" fill="none" stroke="url(#ring)" stroke-width="54"/>
+
+  <!-- Ground line -->
+  <path d="M252 700 L806 700" fill="none" stroke="#FFFFFF" stroke-opacity="0.24" stroke-width="20" stroke-linecap="round"/>
+
+  <!-- Minimal push-up figure in the top/plank position -->
+  <g fill="none" stroke="url(#figure)" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M370 524 L596 464" stroke-width="78"/>
+    <path d="M596 464 L778 622" stroke-width="70"/>
+    <path d="M470 502 L470 690" stroke-width="58"/>
+    <path d="M470 690 L502 690" stroke-width="42"/>
+    <path d="M778 622 L812 690" stroke-width="46"/>
+  </g>
+  <circle cx="322" cy="520" r="48" fill="url(#figure)"/>
+
+  <!-- Small motion accents above the back -->
+  <g fill="none" stroke="#FFB877" stroke-linecap="round">
+    <path d="M584 362 L636 330" stroke-width="18" stroke-opacity="0.78"/>
+    <path d="M632 398 L696 378" stroke-width="16" stroke-opacity="0.48"/>
+  </g>
+</svg>
