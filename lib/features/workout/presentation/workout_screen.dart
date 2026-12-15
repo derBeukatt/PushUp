@@ -4,9 +4,27 @@ import 'package:camera/camera.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../domain/face_calibration_stabilizer.dart';
 import '../domain/rep_counting_mode.dart';
 import '../domain/rep_detector.dart';
 import 'workout_providers.dart';
+
+String _calibrationHint(FaceCalibrationGuidance guidance, double progress) {
+  switch (guidance) {
+    case FaceCalibrationGuidance.waitingForFace:
+      return 'No face detected — move into frame';
+    case FaceCalibrationGuidance.moveToCenter:
+      return 'Center your face in the frame';
+    case FaceCalibrationGuidance.holdStill:
+      final percent = (progress.clamp(0.0, 1.0) * 100).round();
+      if (percent <= 0) {
+        return 'Face centered — hold still to calibrate';
+      }
+      return 'Hold still, face centered — $percent%';
+    case FaceCalibrationGuidance.ready:
+      return 'Centered and steady — calibration ready';
+  }
+}
 
 /// Active workout session screen.
 ///
@@ -367,12 +385,24 @@ class _CameraPreviewLayer extends StatelessWidget {
     }
 
     final previewSize = controller!.value.previewSize;
-    final hint = switch (workoutState.status) {
-      DetectorStatus.noFace => 'No face detected — move into frame',
-      DetectorStatus.paused => 'Paused — resume to continue',
-      DetectorStatus.calibrating => 'Finding your face…',
-      DetectorStatus.counting => 'Keep moving into frame',
-    };
+    final calibrating = workoutState.baseline == null;
+    final hint = workoutState.status == DetectorStatus.paused
+        ? 'Paused — resume to continue'
+        : calibrating
+        ? _calibrationHint(
+            workoutState.calibrationGuidance,
+            workoutState.calibrationProgress,
+          )
+        : switch (workoutState.status) {
+            DetectorStatus.noFace => 'No face detected — move into frame',
+            DetectorStatus.paused => 'Paused — resume to continue',
+            DetectorStatus.calibrating =>
+              workoutState.calibrationGuidance ==
+                      FaceCalibrationGuidance.moveToCenter
+                  ? 'Center your face in the frame'
+                  : 'Hold still, face centered',
+            DetectorStatus.counting => 'Keep moving into frame',
+          };
 
     return ColoredBox(
       color: Colors.black,
@@ -526,13 +556,18 @@ class _WorkoutGraphicOverlay extends StatelessWidget {
               : 'Manual counting — tap +1 rep after each push-up')
         : switch (workoutState.status) {
             DetectorStatus.counting => 'Face detected — keep going',
-            DetectorStatus.calibrating => 'Hold the top position to calibrate',
+            DetectorStatus.calibrating => _calibrationHint(
+              workoutState.calibrationGuidance,
+              workoutState.calibrationProgress,
+            ),
             DetectorStatus.paused => 'Session paused',
             DetectorStatus.noFace => 'Move into frame',
           };
 
     final progress = counting
         ? workoutState.result.progressTowardDown.clamp(0.0, 1.0)
+        : workoutState.status == DetectorStatus.calibrating
+        ? workoutState.calibrationProgress.clamp(0.0, 1.0)
         : 0.0;
 
     return DecoratedBox(
@@ -812,17 +847,17 @@ class _DetectionHint extends StatelessWidget {
       hint = workoutState.status == DetectorStatus.paused
           ? 'Session paused. Tap resume to keep counting.'
           : 'Manual mode is active. Tap +1 rep after each push-up.';
-    } else if (workoutState.status == DetectorStatus.calibrating) {
-      hint = 'Position your phone facing your plank. Hold still to calibrate.';
-    } else if (workoutState.status == DetectorStatus.noFace) {
-      hint = 'Face not visible — adjust angle or lighting.';
     } else if (workoutState.status == DetectorStatus.paused) {
       hint = 'Session paused. Tap resume to keep counting.';
+    } else if (workoutState.baseline == null) {
+      hint = _calibrationHint(
+        workoutState.calibrationGuidance,
+        workoutState.calibrationProgress,
+      );
+    } else if (workoutState.status == DetectorStatus.noFace) {
+      hint = 'Face not visible — adjust angle or lighting.';
     } else {
-      final baseline = workoutState.baseline;
-      hint = baseline == null
-          ? 'Calibrating…'
-          : 'Baseline set. Lower your chest to count a rep.';
+      hint = 'Baseline set. Lower your chest to count a rep.';
     }
 
     return Text(
