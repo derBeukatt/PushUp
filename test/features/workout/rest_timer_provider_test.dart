@@ -117,6 +117,57 @@ void main() {
     expect(container.read(restTimerProvider).timer.isRunning, isFalse);
   });
 
+  test('pause/resume affects both timers and detection together', () {
+    final rest = container.read(restTimerProvider.notifier);
+    final detector = container.read(repDetectorProvider.notifier);
+    rest.start();
+
+    expect(container.read(repDetectorProvider).workoutTimer.isRunning, isTrue);
+    expect(container.read(restTimerProvider).timer.isRunning, isTrue);
+
+    detector.setPaused(true);
+    expect(container.read(repDetectorProvider).isPaused, isTrue);
+    expect(container.read(repDetectorProvider).workoutTimer.isRunning, isFalse);
+    expect(container.read(repDetectorProvider).workoutTimer.isPaused, isTrue);
+    expect(container.read(restTimerProvider).timer.isRunning, isFalse);
+    expect(container.read(restTimerProvider).timer.isPaused, isTrue);
+
+    // Paused timers keep their values frozen.
+    final restTimer = container.read(restTimerProvider).timer;
+    final frozenAt = DateTime.now().add(const Duration(seconds: 5));
+    final frozen = restTimer.remainingAt(frozenAt);
+    expect(
+      restTimer.remainingAt(frozenAt.add(const Duration(seconds: 30))),
+      frozen,
+    );
+
+    detector.setPaused(false);
+    expect(container.read(repDetectorProvider).isPaused, isFalse);
+    expect(container.read(repDetectorProvider).workoutTimer.isRunning, isTrue);
+    expect(container.read(restTimerProvider).timer.isRunning, isTrue);
+    expect(container.read(restTimerProvider).timer.isPaused, isFalse);
+
+    rest.cancel();
+  });
+
+  test('pause/resume leaves inactive timers unaffected', () {
+    final detector = container.read(repDetectorProvider.notifier);
+    expect(container.read(restTimerProvider).timer.isRunning, isFalse);
+
+    detector.setPaused(true);
+    expect(container.read(repDetectorProvider).isPaused, isTrue);
+    expect(container.read(repDetectorProvider).workoutTimer.isRunning, isFalse);
+    expect(container.read(repDetectorProvider).workoutTimer.isPaused, isTrue);
+    expect(container.read(restTimerProvider).timer.isRunning, isFalse);
+    expect(container.read(restTimerProvider).timer.isPaused, isFalse);
+
+    detector.setPaused(false);
+    expect(container.read(repDetectorProvider).isPaused, isFalse);
+    expect(container.read(repDetectorProvider).workoutTimer.isRunning, isTrue);
+    expect(container.read(restTimerProvider).timer.isRunning, isFalse);
+    expect(container.read(restTimerProvider).timer.isPaused, isFalse);
+  });
+
   group('pause behavior', () {
     late ProviderContainer pauseContainer;
 
@@ -212,5 +263,42 @@ void main() {
       expect(pauseContainer.read(restTimerProvider).expired, isTrue);
       expect(workoutTimer.isRunning, isTrue);
     });
+
+    test(
+      'button respects each timer state independently during rest pause',
+      () {
+        final rest = pauseContainer.read(restTimerProvider.notifier);
+        final detector = pauseContainer.read(repDetectorProvider.notifier);
+        final workoutTimer = pauseContainer
+            .read(repDetectorProvider)
+            .workoutTimer;
+
+        rest.start();
+        expect(workoutTimer.isRunning, isFalse);
+        expect(pauseContainer.read(restTimerProvider).timer.isRunning, isTrue);
+
+        // The workout timer is already paused, so pausing leaves it untouched
+        // while the running rest timer and detection are paused.
+        detector.setPaused(true);
+        expect(workoutTimer.isRunning, isFalse);
+        expect(workoutTimer.isPaused, isTrue);
+        expect(
+          workoutTimer.elapsedAt(
+            DateTime.now().add(const Duration(minutes: 2)),
+          ),
+          workoutTimer.elapsedAt(DateTime.now()),
+        );
+        expect(pauseContainer.read(restTimerProvider).timer.isRunning, isFalse);
+        expect(pauseContainer.read(restTimerProvider).timer.isPaused, isTrue);
+
+        // Resuming resumes both paused timers even in rest-pause behavior.
+        detector.setPaused(false);
+        expect(workoutTimer.isRunning, isTrue);
+        expect(pauseContainer.read(restTimerProvider).timer.isRunning, isTrue);
+        expect(pauseContainer.read(restTimerProvider).timer.isPaused, isFalse);
+
+        rest.cancel();
+      },
+    );
   });
 }

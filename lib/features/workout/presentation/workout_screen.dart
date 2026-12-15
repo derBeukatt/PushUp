@@ -62,16 +62,13 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
         state == AppLifecycleState.detached ||
         state == AppLifecycleState.hidden) {
       if (current.isSessionActive && !current.isPaused) {
-        notifier.setPaused(true);
+        notifier.setLifecyclePaused(true);
         _pausedForLifecycle = true;
       }
       return;
     }
     if (state == AppLifecycleState.resumed && _pausedForLifecycle) {
-      // Do not resume if the user started a rest timer while backgrounded.
-      if (!ref.read(restTimerProvider).timer.isRunning) {
-        notifier.setPaused(false);
-      }
+      notifier.setLifecyclePaused(false);
       _pausedForLifecycle = false;
     }
   }
@@ -150,14 +147,17 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
             // Calibration / detection hint.
             const SizedBox(height: 10),
             _DetectionHint(workoutState: workoutState),
-            // Rest timer overlay (shown when running).
-            if (restTimer.timer.isRunning || restTimer.expired) ...[
+            // Rest timer overlay (shown when running, paused, or finished).
+            if (restTimer.timer.isRunning ||
+                restTimer.timer.isPaused ||
+                restTimer.expired) ...[
               const SizedBox(height: 10),
               _RestTimerPanel(
                 remaining: restTimer.expired
                     ? Duration.zero
                     : restTimer.timer.remainingAt(DateTime.now()),
                 isRunning: restTimer.timer.isRunning,
+                isPaused: restTimer.timer.isPaused,
                 expired: restTimer.expired,
                 duration: restTimer.timer.duration,
                 onCancel: () => ref.read(restTimerProvider.notifier).cancel(),
@@ -836,6 +836,7 @@ class _RestTimerPanel extends StatelessWidget {
   const _RestTimerPanel({
     required this.remaining,
     required this.isRunning,
+    required this.isPaused,
     required this.expired,
     required this.duration,
     required this.onCancel,
@@ -845,6 +846,7 @@ class _RestTimerPanel extends StatelessWidget {
 
   final Duration remaining;
   final bool isRunning;
+  final bool isPaused;
   final bool expired;
   final Duration duration;
   final VoidCallback onCancel;
@@ -874,7 +876,11 @@ class _RestTimerPanel extends StatelessWidget {
             Row(
               children: [
                 Icon(
-                  expired ? Icons.timer_off_rounded : Icons.timer_rounded,
+                  expired
+                      ? Icons.timer_off_rounded
+                      : isPaused
+                      ? Icons.pause_circle_outline_rounded
+                      : Icons.timer_rounded,
                   color: foreground,
                 ),
                 const SizedBox(width: 12),
@@ -883,7 +889,11 @@ class _RestTimerPanel extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        expired ? 'Rest timer finished' : 'Rest timer',
+                        expired
+                            ? 'Rest timer finished'
+                            : isPaused
+                            ? 'Rest timer paused'
+                            : 'Rest timer',
                         style: theme.textTheme.labelMedium?.copyWith(
                           color: foreground,
                           fontWeight: FontWeight.w700,
@@ -904,7 +914,7 @@ class _RestTimerPanel extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
-            if (isRunning)
+            if (isRunning || isPaused)
               Row(
                 children: [
                   Expanded(

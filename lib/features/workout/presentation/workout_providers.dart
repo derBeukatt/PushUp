@@ -96,6 +96,25 @@ class RestTimerNotifier extends StateNotifier<RestTimerStateData> {
     _resumeWorkoutAfterRest();
   }
 
+  /// Pause or resume the rest countdown when the global pause/resume button is
+  /// used. Does nothing when the timer is not running (pause) or not paused
+  /// (resume), so it never starts or stops a timer that is not active.
+  void setPaused(bool paused) {
+    final now = DateTime.now();
+    if (paused) {
+      if (!state.timer.isRunning) return;
+      state.timer.pause(now);
+      _tickTimer?.cancel();
+      _tickTimer = null;
+      state = state.copyWith(timer: state.timer);
+    } else {
+      if (!state.timer.isPaused) return;
+      state.timer.resume(now);
+      state = state.copyWith(timer: state.timer);
+      _scheduleTick();
+    }
+  }
+
   void adjustSeconds(int delta) {
     final timer = state.timer..adjustSeconds(delta);
     state = state.copyWith(timer: timer);
@@ -490,20 +509,50 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
     }
   }
 
-  /// Pause or resume detection without ending the session.
+  /// Pause or resume the session button, affecting detection plus both the
+  /// workout and rest timers. Each timer only reacts when it can: pause only
+  /// affects a running timer and resume only affects a paused timer, so a
+  /// timer that is not active is left untouched.
   void setPaused(bool paused) {
+    if (!paused) {
+      // An explicit resume releases a rest-induced workout pause so both
+      // timers resume together.
+      _pausedWorkoutForRest = false;
+    }
+    _applyPaused(paused);
+  }
+
+  /// Pause or resume the session when the app moves to the background or
+  /// returns without overriding the rest-time pause behavior.
+  void setLifecyclePaused(bool paused) {
+    if (!state.isSessionActive) return;
+    if (paused) {
+      if (state.isPaused) return;
+    } else if (!state.isPaused) {
+      return;
+    }
+    _applyPaused(paused);
+  }
+
+  void _applyPaused(bool paused) {
+    final now = DateTime.now();
+
     if (state.countingMode == RepCountingMode.manual) {
       state = state.copyWith(
         status: paused ? DetectorStatus.paused : DetectorStatus.counting,
         isPaused: paused,
       );
-      return;
+    } else {
+      state.detector.setPaused(paused);
+      state = state.copyWith(
+        status: paused ? DetectorStatus.paused : DetectorStatus.counting,
+        isPaused: paused,
+      );
     }
-    state.detector.setPaused(paused);
-    state = state.copyWith(
-      status: paused ? DetectorStatus.paused : DetectorStatus.counting,
-      isPaused: paused,
-    );
+
+    _syncWorkoutTimer(now);
+    state = state.copyWith(workoutTimer: state.workoutTimer);
+    ref.read(restTimerProvider.notifier).setPaused(paused);
   }
 
   /// Recalibrate the baseline face distance.

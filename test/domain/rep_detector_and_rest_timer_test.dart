@@ -263,9 +263,50 @@ void main() {
       timer.cancel();
 
       expect(timer.isRunning, isFalse);
+      expect(timer.isPaused, isFalse);
       expect(
         timer.remainingAt(start.add(const Duration(seconds: 10))),
         const Duration(minutes: 1),
+      );
+    });
+
+    test('pause freezes remaining time and resume continues it', () {
+      final timer = RestTimer(duration: const Duration(seconds: 60));
+      final start = DateTime(2026, 12, 14, 8, 0, 0);
+      timer.start(start);
+
+      final pauseAt = start.add(const Duration(seconds: 20));
+      timer.pause(pauseAt);
+      expect(timer.isRunning, isFalse);
+      expect(timer.isPaused, isTrue);
+      expect(
+        timer.remainingAt(pauseAt.add(const Duration(minutes: 1))),
+        const Duration(seconds: 40),
+      );
+
+      final resumeAt = pauseAt.add(const Duration(minutes: 1));
+      timer.resume(resumeAt);
+      expect(timer.isRunning, isTrue);
+      expect(timer.isPaused, isFalse);
+      expect(
+        timer.remainingAt(resumeAt.add(const Duration(seconds: 10))),
+        const Duration(seconds: 30),
+      );
+    });
+
+    test('restart after pause clears paused state', () {
+      final timer = RestTimer(duration: const Duration(seconds: 60));
+      final start = DateTime(2026, 12, 14, 8, 0, 0);
+      timer.start(start);
+      timer.pause(start.add(const Duration(seconds: 20)));
+
+      final restartAt = start.add(const Duration(seconds: 30));
+      timer.start(restartAt);
+      expect(timer.isRunning, isTrue);
+      expect(timer.isPaused, isFalse);
+      expect(
+        timer.remainingAt(restartAt.add(const Duration(seconds: 5))),
+        const Duration(seconds: 55),
       );
     });
 

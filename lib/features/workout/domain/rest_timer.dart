@@ -7,12 +7,17 @@ class RestTimer {
 
   Duration _duration;
   DateTime? _startedAt;
+  Duration _elapsedBeforeRun = Duration.zero;
+  bool _paused = false;
 
   /// The configured total duration.
   Duration get duration => _duration;
 
   /// Whether the timer is currently running.
   bool get isRunning => _startedAt != null;
+
+  /// Whether the timer is paused with time remaining.
+  bool get isPaused => _paused && _startedAt == null;
 
   /// Whether the timer has reached zero while running, evaluated at [now].
   bool isExpiredAt(DateTime now) {
@@ -26,19 +31,50 @@ class RestTimer {
     return remainingAt(DateTime.now()) == Duration.zero;
   }
 
-  /// Remaining time as of [now]. Returns [duration] when not running.
+  /// Remaining time as of [now]. Returns [duration] when not started, the
+  /// frozen remaining value while paused, and zero after expiry.
   Duration remainingAt(DateTime now) {
-    if (_startedAt == null) return _duration;
-    final elapsed = now.difference(_startedAt!);
+    if (_startedAt == null) {
+      final left = _duration - _elapsedBeforeRun;
+      return left > Duration.zero ? left : Duration.zero;
+    }
+    final elapsed = _elapsedBeforeRun + now.difference(_startedAt!);
     final left = _duration - elapsed;
     return left > Duration.zero ? left : Duration.zero;
   }
 
   /// Start (or restart) the timer at [now].
-  void start(DateTime now) => _startedAt = now;
+  void start(DateTime now) {
+    _startedAt = now;
+    _elapsedBeforeRun = Duration.zero;
+    _paused = false;
+  }
+
+  /// Pause a running timer at [now], preserving the remaining time.
+  void pause(DateTime now) {
+    final startedAt = _startedAt;
+    if (startedAt == null) return;
+    final delta = now.difference(startedAt);
+    if (!delta.isNegative) {
+      _elapsedBeforeRun += delta;
+    }
+    _startedAt = null;
+    _paused = true;
+  }
+
+  /// Resume a paused timer at [now] from its preserved remaining time.
+  void resume(DateTime now) {
+    if (!isPaused) return;
+    _startedAt = now;
+    _paused = false;
+  }
 
   /// Stop the timer without counting it as completed.
-  void cancel() => _startedAt = null;
+  void cancel() {
+    _startedAt = null;
+    _elapsedBeforeRun = Duration.zero;
+    _paused = false;
+  }
 
   /// Adjust the duration by [deltaSeconds] and return the new duration.
   ///
