@@ -33,4 +33,33 @@ void main() {
     await tester.pump();
     expect(find.text('1'), findsOneWidget);
   });
+
+  testWidgets('manual rest timer can be cancelled while running', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          savedRepCountingModeProvider.overrideWith(
+            () => SavedValueNotifier<RepCountingMode>(RepCountingMode.manual),
+          ),
+        ],
+        child: const MaterialApp(home: WorkoutScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Rest 1:00'));
+    await tester.pump();
+    expect(find.text('Cancel'), findsOneWidget);
+    expect(find.text('Session paused'), findsWidgets);
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cancel'), findsNothing);
+    expect(
+      find.text('Manual counting — tap +1 rep after each push-up'),
+      findsOneWidget,
+    );
+  });
 }

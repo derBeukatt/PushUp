@@ -864,76 +864,90 @@ class _RestTimerPanel extends StatelessWidget {
     final seconds = remaining.inSeconds.remainder(60);
     final timeText =
         '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+    final foreground = expired
+        ? colors.onErrorContainer
+        : colors.onPrimaryContainer;
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16),
       color: expired ? colors.errorContainer : colors.primaryContainer,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-        child: Row(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        child: Column(
           children: [
-            Icon(
-              expired ? Icons.timer_off_rounded : Icons.timer_rounded,
-              color: expired
-                  ? colors.onErrorContainer
-                  : colors.onPrimaryContainer,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    expired ? 'Rest timer finished' : 'Rest timer',
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: expired
-                          ? colors.onErrorContainer
-                          : colors.onPrimaryContainer,
-                      fontWeight: FontWeight.w700,
-                    ),
+            Row(
+              children: [
+                Icon(
+                  expired ? Icons.timer_off_rounded : Icons.timer_rounded,
+                  color: foreground,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        expired ? 'Rest timer finished' : 'Rest timer',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: foreground,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        timeText,
+                        style: theme.textTheme.headlineMedium?.copyWith(
+                          color: foreground,
+                          fontWeight: FontWeight.w800,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    timeText,
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      color: expired
-                          ? colors.onErrorContainer
-                          : colors.onPrimaryContainer,
-                      fontWeight: FontWeight.w800,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
+            const SizedBox(height: 10),
             if (isRunning)
-              Column(
+              Row(
                 children: [
-                  _RestTimerButton(
-                    icon: Icons.add_rounded,
-                    label: '+15s',
-                    onPressed: onAdd,
-                    color: colors.onPrimaryContainer,
+                  Expanded(
+                    child: _RestTimerButton(
+                      icon: Icons.remove_rounded,
+                      label: '-15s',
+                      onPressed: onRemove,
+                      color: foreground,
+                    ),
                   ),
-                  const SizedBox(height: 6),
-                  _RestTimerButton(
-                    icon: Icons.remove_rounded,
-                    label: '-15s',
-                    onPressed: onRemove,
-                    color: colors.onPrimaryContainer,
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _RestTimerButton(
+                      icon: Icons.add_rounded,
+                      label: '+15s',
+                      onPressed: onAdd,
+                      color: foreground,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _RestTimerButton(
+                      icon: Icons.cancel_rounded,
+                      label: 'Cancel',
+                      onPressed: onCancel,
+                      color: foreground,
+                    ),
                   ),
                 ],
               )
             else
-              Column(
-                children: [
-                  _RestTimerButton(
-                    icon: Icons.cancel_rounded,
-                    label: 'Cancel',
-                    onPressed: onCancel,
-                    color: colors.onPrimaryContainer,
-                  ),
-                ],
+              SizedBox(
+                width: double.infinity,
+                child: _RestTimerButton(
+                  icon: Icons.cancel_rounded,
+                  label: 'Cancel',
+                  onPressed: onCancel,
+                  color: foreground,
+                ),
               ),
           ],
         ),
@@ -957,18 +971,27 @@ class _RestTimerButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FilledButton.icon(
+    return FilledButton(
       onPressed: onPressed,
       style: FilledButton.styleFrom(
         backgroundColor: color.withValues(alpha: 0.15),
         foregroundColor: color,
-        minimumSize: const Size(72, 32),
+        minimumSize: const Size(0, 32),
         padding: const EdgeInsets.symmetric(horizontal: 8),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         textStyle: Theme.of(context).textTheme.labelSmall,
       ),
-      icon: Icon(icon, size: 16),
-      label: Text(label),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16),
+            const SizedBox(width: 4),
+            Text(label, maxLines: 1, softWrap: false),
+          ],
+        ),
+      ),
     );
   }
 }
