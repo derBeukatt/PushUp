@@ -45,10 +45,9 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
       if (!mounted) return;
       final state = ref.read(repDetectorProvider);
       if (!state.isSessionActive) return;
-      final startedAt = state.sessionStartedAt;
-      final elapsedSecond = startedAt == null
-          ? 0
-          : DateTime.now().difference(startedAt).inSeconds;
+      final elapsedSecond = state.workoutTimer
+          .elapsedAt(DateTime.now())
+          .inSeconds;
       if (elapsedSecond == _lastElapsedSecond) return;
       _lastElapsedSecond = elapsedSecond;
       setState(() {});
@@ -91,10 +90,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
     final workoutState = ref.watch(repDetectorProvider);
     final restTimer = ref.watch(restTimerProvider);
     final isManualMode = workoutState.countingMode == RepCountingMode.manual;
-    final startedAt = workoutState.sessionStartedAt;
-    final elapsed = startedAt == null
-        ? Duration.zero
-        : DateTime.now().difference(startedAt);
+    final elapsed = workoutState.workoutTimer.elapsedAt(DateTime.now());
 
     return Scaffold(
       appBar: AppBar(

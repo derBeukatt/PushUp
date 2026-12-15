@@ -83,6 +83,7 @@ void main() {
     rest.start();
     expect(container.read(repDetectorProvider).isPaused, isFalse);
     expect(container.read(repDetectorProvider).status, DetectorStatus.counting);
+    expect(container.read(repDetectorProvider).workoutTimer.isRunning, isTrue);
     expect(container.read(restTimerProvider).timer.isRunning, isTrue);
 
     // Repeated starts restart the rest timer but trigger no side effects.
@@ -106,6 +107,71 @@ void main() {
     rest.cancel();
 
     expect(container.read(repDetectorProvider).isPaused, isFalse);
+    expect(container.read(repDetectorProvider).workoutTimer.isRunning, isTrue);
     expect(container.read(restTimerProvider).timer.isRunning, isFalse);
+  });
+
+  group('pause behavior', () {
+    late ProviderContainer pauseContainer;
+
+    setUp(() async {
+      pauseContainer = ProviderContainer(
+        overrides: [
+          savedRepCountingModeProvider.overrideWith(
+            () => SavedValueNotifier<RepCountingMode>(RepCountingMode.manual),
+          ),
+          savedRestSecondsProvider.overrideWith(
+            () => SavedValueNotifier<int>(60),
+          ),
+          savedWorkoutRestBehaviorProvider.overrideWith(
+            () => SavedValueNotifier<WorkoutRestBehavior>(
+              WorkoutRestBehavior.pause,
+            ),
+          ),
+          hapticsEnabledProvider.overrideWith(
+            () => SavedValueNotifier<bool>(false),
+          ),
+        ],
+      );
+      await pauseContainer.read(repDetectorProvider.notifier).startSession();
+    });
+
+    tearDown(() => pauseContainer.dispose());
+
+    test('rest start pauses workout time and cancel resumes it', () {
+      final rest = pauseContainer.read(restTimerProvider.notifier);
+      final workoutTimer = pauseContainer
+          .read(repDetectorProvider)
+          .workoutTimer;
+      expect(workoutTimer.isRunning, isTrue);
+
+      rest.start();
+      expect(workoutTimer.isRunning, isFalse);
+      final frozenAt = DateTime.now().add(const Duration(seconds: 5));
+      final frozenElapsed = workoutTimer.elapsedAt(frozenAt);
+      expect(
+        workoutTimer.elapsedAt(frozenAt.add(const Duration(minutes: 1))),
+        frozenElapsed,
+      );
+
+      rest.cancel();
+      expect(workoutTimer.isRunning, isTrue);
+      expect(pauseContainer.read(restTimerProvider).timer.isRunning, isFalse);
+    });
+
+    test('rest expiry resumes workout time', () {
+      final rest = pauseContainer.read(restTimerProvider.notifier);
+      final workoutTimer = pauseContainer
+          .read(repDetectorProvider)
+          .workoutTimer;
+
+      rest.start();
+      expect(workoutTimer.isRunning, isFalse);
+
+      rest.tick(DateTime.now().add(const Duration(minutes: 2)));
+
+      expect(pauseContainer.read(restTimerProvider).expired, isTrue);
+      expect(workoutTimer.isRunning, isTrue);
+    });
   });
 }

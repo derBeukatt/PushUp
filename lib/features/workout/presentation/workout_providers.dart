@@ -16,6 +16,8 @@ import '../domain/face_presence_stabilizer.dart';
 import '../domain/rep_counting_mode.dart';
 import '../domain/rep_detector.dart';
 import '../domain/rest_timer.dart';
+import '../domain/workout_rest_behavior.dart';
+import '../domain/workout_timer.dart';
 import '../data/camera_service.dart';
 import '../data/face_detector_service.dart';
 import '../data/face_detector_service_mediapipe.dart';
@@ -53,6 +55,7 @@ class RestTimerNotifier extends StateNotifier<RestTimerStateData> {
 
   final Ref _ref;
   Timer? _tickTimer;
+  bool _pausedWorkoutForRest = false;
 
   @override
   void dispose() {
@@ -71,6 +74,13 @@ class RestTimerNotifier extends StateNotifier<RestTimerStateData> {
     // default behavior does not touch detection or the workout timer.
     final timer = _freshTimer()..start(DateTime.now());
     state = RestTimerStateData(timer: timer);
+
+    if (_ref.read(savedWorkoutRestBehaviorProvider) ==
+        WorkoutRestBehavior.pause) {
+      _pausedWorkoutForRest = true;
+      _ref.read(repDetectorProvider.notifier).setWorkoutPausedForRest(true);
+    }
+
     _scheduleTick();
   }
 
@@ -78,6 +88,7 @@ class RestTimerNotifier extends StateNotifier<RestTimerStateData> {
     _tickTimer?.cancel();
     _tickTimer = null;
     state = RestTimerStateData(timer: _freshTimer());
+    _resumeWorkoutAfterRest();
   }
 
   void adjustSeconds(int delta) {
@@ -96,12 +107,19 @@ class RestTimerNotifier extends StateNotifier<RestTimerStateData> {
         lastTick: now,
         expired: true,
       );
+      _resumeWorkoutAfterRest();
       if (_ref.read(hapticsEnabledProvider)) {
         unawaited(HapticFeedback.mediumImpact());
       }
       return;
     }
     state = state.copyWith(lastTick: now);
+  }
+
+  void _resumeWorkoutAfterRest() {
+    if (!_pausedWorkoutForRest) return;
+    _pausedWorkoutForRest = false;
+    _ref.read(repDetectorProvider.notifier).setWorkoutPausedForRest(false);
   }
 
   void _scheduleTick() {
@@ -155,6 +173,7 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
   StreamSubscription<AccelerometerEvent>? _accelerometerSubscription;
   StreamSubscription<GyroscopeEvent>? _gyroscopeSubscription;
   double? _lastFaceMetric;
+  bool _pausedWorkoutForRest = false;
 
   @override
   RepDetectorState build() {
@@ -203,6 +222,8 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
       _faceMetricSmoother = FaceMetricSmoother();
       _deviceTilt = DeviceTiltStabilizer();
       _lastFaceMetric = null;
+      _pausedWorkoutForRest = false;
+      final startedAt = DateTime.now();
       state = RepDetectorState(
         detector: detector,
         result: RepDetectorResult(
@@ -213,7 +234,8 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
         status: DetectorStatus.counting,
         countingMode: RepCountingMode.manual,
         isSessionActive: true,
-        sessionStartedAt: DateTime.now(),
+        sessionStartedAt: startedAt,
+        workoutTimer: WorkoutTimer()..start(startedAt),
       );
       return;
     }
@@ -242,6 +264,8 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
     _deviceTilt = DeviceTiltStabilizer();
     _startMotionSensors();
     _lastFaceMetric = null;
+    _pausedWorkoutForRest = false;
+    final startedAt = DateTime.now();
 
     state = RepDetectorState(
       detector: detector,
@@ -253,7 +277,8 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
       status: DetectorStatus.calibrating,
       countingMode: RepCountingMode.auto,
       isSessionActive: true,
-      sessionStartedAt: DateTime.now(),
+      sessionStartedAt: startedAt,
+      workoutTimer: WorkoutTimer()..start(startedAt),
     );
 
     var processingFrame = false;
@@ -440,6 +465,26 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
     state = state.copyWith(repCount: state.detector.repCount);
   }
 
+  /// Pause or resume the workout timer because the rest timer started or
+  /// ended (only used when the workout/rest behavior is set to pause).
+  void setWorkoutPausedForRest(bool paused) {
+    if (_pausedWorkoutForRest == paused) return;
+    _pausedWorkoutForRest = paused;
+    _syncWorkoutTimer(DateTime.now());
+    state = state.copyWith(workoutTimer: state.workoutTimer);
+  }
+
+  void _syncWorkoutTimer(DateTime now) {
+    if (!state.isSessionActive) return;
+    final timer = state.workoutTimer;
+    final shouldRun = !state.isPaused && !_pausedWorkoutForRest;
+    if (shouldRun) {
+      timer.resume(now);
+    } else {
+      timer.pause(now);
+    }
+  }
+
   /// Pause or resume detection without ending the session.
   void setPaused(bool paused) {
     if (state.countingMode == RepCountingMode.manual) {
@@ -488,7 +533,8 @@ class RepDetectorState {
     this.error,
     this.faceVisible = false,
     this.countingMode = RepCountingMode.auto,
-  });
+    WorkoutTimer? workoutTimer,
+  }) : workoutTimer = workoutTimer ?? WorkoutTimer();
 
   final RepDetector detector;
   final DetectorStatus status;
@@ -511,6 +557,9 @@ class RepDetectorState {
   /// Last processed detection result (kept for the overlay progress).
   final RepDetectorResult result;
 
+  /// Elapsed workout timer, pausable while resting or globally paused.
+  final WorkoutTimer workoutTimer;
+
   RepDetectorState copyWith({
     RepDetector? detector,
     DetectorStatus? status,
@@ -525,6 +574,7 @@ class RepDetectorState {
     RepDetectorResult? result,
     bool? faceVisible,
     RepCountingMode? countingMode,
+    WorkoutTimer? workoutTimer,
   }) {
     return RepDetectorState(
       detector: detector ?? this.detector,
@@ -540,6 +590,7 @@ class RepDetectorState {
       result: result ?? this.result,
       faceVisible: faceVisible ?? this.faceVisible,
       countingMode: countingMode ?? this.countingMode,
+      workoutTimer: workoutTimer ?? this.workoutTimer,
     );
   }
 }
