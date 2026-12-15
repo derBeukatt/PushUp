@@ -27,6 +27,50 @@ void main() {
 
   tearDown(() => container.dispose());
 
+  test('fresh rest restarts from the saved setting after adjustments', () {
+    final rest = container.read(restTimerProvider.notifier);
+
+    rest.start();
+    rest.adjustSeconds(-15);
+    expect(
+      container.read(restTimerProvider).timer.duration,
+      const Duration(seconds: 45),
+    );
+
+    rest.cancel();
+    expect(
+      container.read(restTimerProvider).timer.duration,
+      const Duration(seconds: 60),
+    );
+    expect(container.read(restTimerProvider).timer.isRunning, isFalse);
+
+    rest.start();
+    rest.adjustSeconds(15);
+    expect(
+      container.read(restTimerProvider).timer.duration,
+      const Duration(seconds: 75),
+    );
+    rest.tick(DateTime.now().add(const Duration(minutes: 2)));
+    expect(container.read(restTimerProvider).expired, isTrue);
+    expect(
+      container.read(restTimerProvider).timer.duration,
+      const Duration(seconds: 60),
+    );
+    expect(container.read(restTimerProvider).timer.isRunning, isFalse);
+  });
+
+  test('fresh rest uses the latest saved setting', () {
+    final rest = container.read(restTimerProvider.notifier);
+    container.read(savedRestSecondsProvider.notifier).set(90);
+
+    rest.start();
+
+    expect(
+      container.read(restTimerProvider).timer.duration,
+      const Duration(seconds: 90),
+    );
+  });
+
   test('repeated rest starts still resume the workout when time expires', () {
     final rest = container.read(restTimerProvider.notifier);
 

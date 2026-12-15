@@ -59,9 +59,15 @@ class RestTimerNotifier extends StateNotifier<RestTimerStateData> {
     super.dispose();
   }
 
+  RestTimer _freshTimer() {
+    return RestTimer(
+      duration: Duration(seconds: _ref.read(savedRestSecondsProvider)),
+    );
+  }
+
   void start() {
-    final timer = state.timer..start(DateTime.now());
-    state = state.copyWith(timer: timer, expired: false);
+    final timer = _freshTimer()..start(DateTime.now());
+    state = RestTimerStateData(timer: timer);
 
     // Detection must not count reps while the user is resting. Preserve the
     // flag across repeated Start presses so expiry/cancel always resumes a
@@ -80,7 +86,7 @@ class RestTimerNotifier extends StateNotifier<RestTimerStateData> {
   void cancel() {
     _tickTimer?.cancel();
     _tickTimer = null;
-    state = state.copyWith(timer: state.timer..cancel(), expired: false);
+    state = RestTimerStateData(timer: _freshTimer());
     _resumeDetectorIfNeeded();
   }
 
@@ -95,7 +101,11 @@ class RestTimerNotifier extends StateNotifier<RestTimerStateData> {
     if (state.timer.isExpiredAt(now)) {
       _tickTimer?.cancel();
       _tickTimer = null;
-      state = state.copyWith(expired: true);
+      state = RestTimerStateData(
+        timer: _freshTimer(),
+        lastTick: now,
+        expired: true,
+      );
       _resumeDetectorIfNeeded();
       if (_ref.read(hapticsEnabledProvider)) {
         unawaited(HapticFeedback.mediumImpact());

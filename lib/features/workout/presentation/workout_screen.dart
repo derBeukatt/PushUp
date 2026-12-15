@@ -158,7 +158,9 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
             if (restTimer.timer.isRunning || restTimer.expired) ...[
               const SizedBox(height: 10),
               _RestTimerPanel(
-                remaining: restTimer.timer.remainingAt(DateTime.now()),
+                remaining: restTimer.expired
+                    ? Duration.zero
+                    : restTimer.timer.remainingAt(DateTime.now()),
                 isRunning: restTimer.timer.isRunning,
                 expired: restTimer.expired,
                 duration: restTimer.timer.duration,
