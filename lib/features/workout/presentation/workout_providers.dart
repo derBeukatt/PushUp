@@ -63,10 +63,16 @@ class RestTimerNotifier extends StateNotifier<RestTimerStateData> {
     final timer = state.timer..start(DateTime.now());
     state = state.copyWith(timer: timer, expired: false);
 
-    // Detection must not count reps while the user is resting.
-    final detector = _ref.read(repDetectorProvider.notifier);
-    _pausedDetectorForRest = !_ref.read(repDetectorProvider).isPaused;
-    if (_pausedDetectorForRest) detector.setPaused(true);
+    // Detection must not count reps while the user is resting. Preserve the
+    // flag across repeated Start presses so expiry/cancel always resumes a
+    // detector that the rest timer paused.
+    if (!_pausedDetectorForRest) {
+      final detectorState = _ref.read(repDetectorProvider);
+      if (detectorState.isSessionActive && !detectorState.isPaused) {
+        _pausedDetectorForRest = true;
+        _ref.read(repDetectorProvider.notifier).setPaused(true);
+      }
+    }
 
     _scheduleTick();
   }
