@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pushup_tracker/app/theme/theme_mode_provider.dart';
 import 'package:pushup_tracker/data/repositories/workout_repository_provider.dart';
 import 'package:pushup_tracker/domain/models/goal_targets.dart';
+import 'package:pushup_tracker/features/workout/domain/rep_counting_mode.dart';
 import 'package:pushup_tracker/features/workout/domain/rep_detector.dart';
 import 'package:pushup_tracker/features/settings/presentation/settings_providers.dart';
 import 'package:pushup_tracker/features/settings/presentation/settings_screen.dart';
@@ -23,6 +24,9 @@ void main() {
           savedSensitivityProvider.overrideWith(
             () => SavedValueNotifier<RepSensitivity>(RepSensitivity.strict),
           ),
+          savedRepCountingModeProvider.overrideWith(
+            () => SavedValueNotifier<RepCountingMode>(RepCountingMode.manual),
+          ),
           savedRestSecondsProvider.overrideWith(
             () => SavedValueNotifier<int>(75),
           ),
@@ -40,6 +44,15 @@ void main() {
     expect(find.text('42 push-ups per day'), findsOneWidget);
     expect(find.text('01:15', skipOffstage: false), findsOneWidget);
     expect(find.text('strict', skipOffstage: false), findsOneWidget);
+    expect(find.text('Rep counting mode', skipOffstage: false), findsOneWidget);
+    expect(find.text('Manual', skipOffstage: false), findsOneWidget);
+    expect(
+      find.text(
+        'Manual only — camera and detection are disabled',
+        skipOffstage: false,
+      ),
+      findsOneWidget,
+    );
     expect(
       find.text('Vacation & sickness mode', skipOffstage: false),
       findsOneWidget,

@@ -10,6 +10,7 @@ import '../../../data/repositories/workout_repository_provider.dart';
 import '../../settings/presentation/settings_providers.dart';
 import '../domain/device_tilt_stabilizer.dart';
 import '../domain/face_presence_stabilizer.dart';
+import '../domain/rep_counting_mode.dart';
 import '../domain/rep_detector.dart';
 import '../domain/rest_timer.dart';
 import '../data/camera_service.dart';
@@ -173,6 +174,7 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
     });
 
     final sensitivity = ref.read(workoutSensitivityProvider);
+    final countingMode = ref.read(savedRepCountingModeProvider);
     return RepDetectorState(
       detector: RepDetector(sensitivity: sensitivity),
       result: RepDetectorResult(
@@ -181,12 +183,38 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
         status: DetectorStatus.calibrating,
       ),
       status: DetectorStatus.calibrating,
+      countingMode: countingMode,
     );
   }
 
   /// Start the camera and detection pipeline for a new session.
   Future<void> startSession() async {
     await _stopDetection();
+    if (!ref.mounted) return;
+
+    final countingMode = ref.read(savedRepCountingModeProvider);
+    final detector = RepDetector(
+      sensitivity: ref.read(workoutSensitivityProvider),
+    );
+
+    if (countingMode == RepCountingMode.manual) {
+      _facePresence = FacePresenceStabilizer();
+      _deviceTilt = DeviceTiltStabilizer();
+      _lastFaceMetric = null;
+      state = RepDetectorState(
+        detector: detector,
+        result: RepDetectorResult(
+          repCount: 0,
+          phase: RepPhase.up,
+          status: DetectorStatus.counting,
+        ),
+        status: DetectorStatus.counting,
+        countingMode: RepCountingMode.manual,
+        isSessionActive: true,
+        sessionStartedAt: DateTime.now(),
+      );
+      return;
+    }
 
     final cameraService = ref.read(cameraServiceProvider);
     final faceDetector = ref.read(faceDetectorServiceProvider);
@@ -206,9 +234,6 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
     _cameraService = cameraService;
     _faceDetector = faceDetector;
 
-    final detector = RepDetector(
-      sensitivity: ref.read(workoutSensitivityProvider),
-    );
     _facePresence = FacePresenceStabilizer();
     _deviceTilt = DeviceTiltStabilizer();
     _startMotionSensors();
@@ -222,6 +247,7 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
         status: DetectorStatus.calibrating,
       ),
       status: DetectorStatus.calibrating,
+      countingMode: RepCountingMode.auto,
       isSessionActive: true,
       sessionStartedAt: DateTime.now(),
     );
@@ -290,6 +316,7 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
   /// Stop detection and release the camera.
   Future<void> stopSession() async {
     await _stopDetection();
+    if (!ref.mounted) return;
     state = state.copyWith(
       isSessionActive: false,
       status: DetectorStatus.paused,
@@ -369,6 +396,13 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
 
   /// Pause or resume detection without ending the session.
   void setPaused(bool paused) {
+    if (state.countingMode == RepCountingMode.manual) {
+      state = state.copyWith(
+        status: paused ? DetectorStatus.paused : DetectorStatus.counting,
+        isPaused: paused,
+      );
+      return;
+    }
     state.detector.setPaused(paused);
     state = state.copyWith(
       status: paused ? DetectorStatus.paused : DetectorStatus.counting,
@@ -378,6 +412,7 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
 
   /// Recalibrate the baseline face distance.
   void recalibrate() {
+    if (state.countingMode == RepCountingMode.manual) return;
     _deviceTilt.resetBaseline();
     state = state.copyWith(
       detector: RepDetector(sensitivity: state.detector.sensitivity),
@@ -409,6 +444,7 @@ class RepDetectorState {
     this.lastUpdate,
     this.error,
     this.faceVisible = false,
+    this.countingMode = RepCountingMode.auto,
   });
 
   final RepDetector detector;
@@ -426,6 +462,9 @@ class RepDetectorState {
   /// the workout graphic overlay without flicker.
   final bool faceVisible;
 
+  /// Whether this session counts reps via camera detection or manually.
+  final RepCountingMode countingMode;
+
   /// Last processed detection result (kept for the overlay progress).
   final RepDetectorResult result;
 
@@ -442,6 +481,7 @@ class RepDetectorState {
     String? error,
     RepDetectorResult? result,
     bool? faceVisible,
+    RepCountingMode? countingMode,
   }) {
     return RepDetectorState(
       detector: detector ?? this.detector,
@@ -456,6 +496,7 @@ class RepDetectorState {
       error: error ?? this.error,
       result: result ?? this.result,
       faceVisible: faceVisible ?? this.faceVisible,
+      countingMode: countingMode ?? this.countingMode,
     );
   }
 }

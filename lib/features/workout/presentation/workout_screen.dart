@@ -2,6 +2,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../domain/rep_counting_mode.dart';
 import '../domain/rep_detector.dart';
 import 'workout_providers.dart';
 
@@ -20,15 +21,17 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
     with WidgetsBindingObserver {
   bool _cameraInitError = false;
   bool _pausedForLifecycle = false;
+  late final RepDetectorNotifier _repDetectorNotifier;
 
   @override
   void initState() {
     super.initState();
+    _repDetectorNotifier = ref.read(repDetectorProvider.notifier);
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final state = ref.read(repDetectorProvider);
       if (!state.isSessionActive) {
-        ref.read(repDetectorProvider.notifier).startSession();
+        _repDetectorNotifier.startSession();
       }
     });
   }
@@ -58,7 +61,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    ref.read(repDetectorProvider.notifier).stopSession();
+    _repDetectorNotifier.stopSession();
     super.dispose();
   }
 
@@ -66,6 +69,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
   Widget build(BuildContext context) {
     final workoutState = ref.watch(repDetectorProvider);
     final restTimer = ref.watch(restTimerProvider);
+    final isManualMode = workoutState.countingMode == RepCountingMode.manual;
     final startedAt = workoutState.sessionStartedAt;
     final elapsed = startedAt == null
         ? Duration.zero
@@ -83,30 +87,37 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
           },
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            tooltip: 'Recalibrate',
-            onPressed: () =>
-                ref.read(repDetectorProvider.notifier).recalibrate(),
-          ),
+          if (!isManualMode)
+            IconButton(
+              icon: const Icon(Icons.refresh_rounded),
+              tooltip: 'Recalibrate',
+              onPressed: () =>
+                  ref.read(repDetectorProvider.notifier).recalibrate(),
+            ),
         ],
       ),
       body: SafeArea(
         child: Column(
           children: [
             // Live camera while no face is visible; opaque workout graphic
-            // (with the rep counter) fades in once a face is confirmed.
+            // (with the rep counter) fades in once a face is confirmed. In
+            // manual mode the graphic is always shown and the camera stays off.
             Expanded(
               flex: 3,
               child: _WorkoutStage(
-                controller: ref.read(cameraServiceProvider).controller,
-                isInitialized: ref.read(cameraServiceProvider).isInitialized,
+                controller: isManualMode
+                    ? null
+                    : ref.read(cameraServiceProvider).controller,
+                isInitialized:
+                    !isManualMode &&
+                    ref.read(cameraServiceProvider).isInitialized,
                 faceVisible: workoutState.faceVisible,
                 workoutState: workoutState,
                 elapsed: elapsed,
               ),
             ),
-            if (_cameraInitError || workoutState.error != null) ...[
+            if (!isManualMode &&
+                (_cameraInitError || workoutState.error != null)) ...[
               const SizedBox(height: 8),
               _CameraErrorBar(
                 message:
@@ -192,35 +203,40 @@ class _WorkoutStage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ready = controller != null && isInitialized;
+    final isManualMode = workoutState.countingMode == RepCountingMode.manual;
 
     return ClipRect(
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // Camera layer: only revealed while no face is detected.
-          _CameraPreviewLayer(
-            controller: controller,
-            isInitialized: isInitialized,
-            workoutState: workoutState,
-          ),
-          if (ready)
-            IgnorePointer(
-              ignoring: faceVisible,
-              child: ExcludeSemantics(
-                excluding: faceVisible,
-                child: AnimatedOpacity(
-                  opacity: faceVisible ? 1 : 0,
-                  duration: const Duration(milliseconds: 420),
-                  curve: Curves.easeOutCubic,
-                  child: AnimatedScale(
-                    scale: faceVisible ? 1 : 0.94,
+          if (isManualMode)
+            _WorkoutGraphicOverlay(workoutState: workoutState, isManual: true)
+          else ...[
+            // Camera layer: only revealed while no face is detected.
+            _CameraPreviewLayer(
+              controller: controller,
+              isInitialized: isInitialized,
+              workoutState: workoutState,
+            ),
+            if (ready)
+              IgnorePointer(
+                ignoring: faceVisible,
+                child: ExcludeSemantics(
+                  excluding: faceVisible,
+                  child: AnimatedOpacity(
+                    opacity: faceVisible ? 1 : 0,
                     duration: const Duration(milliseconds: 420),
                     curve: Curves.easeOutCubic,
-                    child: _WorkoutGraphicOverlay(workoutState: workoutState),
+                    child: AnimatedScale(
+                      scale: faceVisible ? 1 : 0.94,
+                      duration: const Duration(milliseconds: 420),
+                      curve: Curves.easeOutCubic,
+                      child: _WorkoutGraphicOverlay(workoutState: workoutState),
+                    ),
                   ),
                 ),
               ),
-            ),
+          ],
           // Session timer stays visible over both the camera and the overlay.
           Positioned(
             top: 14,
@@ -455,9 +471,13 @@ class _RepCountPill extends StatelessWidget {
 }
 
 class _WorkoutGraphicOverlay extends StatelessWidget {
-  const _WorkoutGraphicOverlay({required this.workoutState});
+  const _WorkoutGraphicOverlay({
+    required this.workoutState,
+    this.isManual = false,
+  });
 
   final RepDetectorState workoutState;
+  final bool isManual;
 
   @override
   Widget build(BuildContext context) {
@@ -467,20 +487,26 @@ class _WorkoutGraphicOverlay extends StatelessWidget {
     final counting = workoutState.status == DetectorStatus.counting;
     final justCounted = counting && workoutState.result.repJustCounted;
 
-    final phaseLabel = switch (workoutState.status) {
-      DetectorStatus.counting =>
-        workoutState.phase == RepPhase.down ? 'DOWN' : 'UP',
-      DetectorStatus.calibrating => 'CALIBRATING',
-      DetectorStatus.paused => 'PAUSED',
-      DetectorStatus.noFace => 'GET READY',
-    };
+    final phaseLabel = isManual
+        ? (workoutState.status == DetectorStatus.paused ? 'PAUSED' : 'MANUAL')
+        : switch (workoutState.status) {
+            DetectorStatus.counting =>
+              workoutState.phase == RepPhase.down ? 'DOWN' : 'UP',
+            DetectorStatus.calibrating => 'CALIBRATING',
+            DetectorStatus.paused => 'PAUSED',
+            DetectorStatus.noFace => 'GET READY',
+          };
 
-    final caption = switch (workoutState.status) {
-      DetectorStatus.counting => 'Face detected — keep going',
-      DetectorStatus.calibrating => 'Hold the top position to calibrate',
-      DetectorStatus.paused => 'Session paused',
-      DetectorStatus.noFace => 'Move into frame',
-    };
+    final caption = isManual
+        ? (workoutState.status == DetectorStatus.paused
+              ? 'Session paused'
+              : 'Manual counting — tap +1 rep after each push-up')
+        : switch (workoutState.status) {
+            DetectorStatus.counting => 'Face detected — keep going',
+            DetectorStatus.calibrating => 'Hold the top position to calibrate',
+            DetectorStatus.paused => 'Session paused',
+            DetectorStatus.noFace => 'Move into frame',
+          };
 
     final progress = counting
         ? workoutState.result.progressTowardDown.clamp(0.0, 1.0)
@@ -598,19 +624,23 @@ class _WorkoutGraphicOverlay extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 22),
-                    SizedBox(
-                      width: 220,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(99),
-                        child: LinearProgressIndicator(
-                          value: progress,
-                          minHeight: 6,
-                          backgroundColor: Colors.white.withValues(alpha: 0.12),
-                          valueColor: AlwaysStoppedAnimation<Color>(accent),
+                    if (!isManual) ...[
+                      const SizedBox(height: 22),
+                      SizedBox(
+                        width: 220,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(99),
+                          child: LinearProgressIndicator(
+                            value: progress,
+                            minHeight: 6,
+                            backgroundColor: Colors.white.withValues(
+                              alpha: 0.12,
+                            ),
+                            valueColor: AlwaysStoppedAnimation<Color>(accent),
+                          ),
                         ),
                       ),
-                    ),
+                    ],
                     const SizedBox(height: 12),
                     Text(
                       caption,
@@ -755,7 +785,11 @@ class _DetectionHint extends StatelessWidget {
     final colors = theme.colorScheme;
 
     String hint;
-    if (workoutState.status == DetectorStatus.calibrating) {
+    if (workoutState.countingMode == RepCountingMode.manual) {
+      hint = workoutState.status == DetectorStatus.paused
+          ? 'Session paused. Tap resume to keep counting.'
+          : 'Manual mode is active. Tap +1 rep after each push-up.';
+    } else if (workoutState.status == DetectorStatus.calibrating) {
       hint = 'Position your phone facing your plank. Hold still to calibrate.';
     } else if (workoutState.status == DetectorStatus.noFace) {
       hint = 'Face not visible — adjust angle or lighting.';

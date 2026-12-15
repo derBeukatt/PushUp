@@ -8,6 +8,7 @@ import '../../../domain/models/goal_targets.dart';
 import '../../../domain/models/local_date.dart';
 import '../../../domain/models/vacation_period.dart';
 import '../../../domain/services/vacation_calendar.dart';
+import '../../workout/domain/rep_counting_mode.dart';
 import '../../workout/domain/rep_detector.dart';
 import 'settings_providers.dart';
 
@@ -22,6 +23,7 @@ class SettingsScreen extends ConsumerWidget {
     final goalsAsync = ref.watch(goalsProvider);
     final vacationsAsync = ref.watch(vacationPeriodsProvider);
     final sensitivity = ref.watch(savedSensitivityProvider);
+    final countingMode = ref.watch(savedRepCountingModeProvider);
     final restSeconds = ref.watch(savedRestSecondsProvider);
     final haptics = ref.watch(hapticsEnabledProvider);
     final today = LocalDate.fromDateTime(DateTime.now());
@@ -97,7 +99,9 @@ class SettingsScreen extends ConsumerWidget {
                 children: [
                   _SettingTile(
                     icon: Icons.flag_rounded,
-                    title: goals.isSet ? '${goals.period!.label} goal' : 'Set a goal',
+                    title: goals.isSet
+                        ? '${goals.period!.label} goal'
+                        : 'Set a goal',
                     subtitle: goals.isSet
                         ? '${goals.target} push-ups ${_periodHint(goals.period!)}'
                         : 'Choose daily, weekly, or monthly — one at a time',
@@ -114,10 +118,17 @@ class SettingsScreen extends ConsumerWidget {
                         alignment: Alignment.centerLeft,
                         child: TextButton.icon(
                           onPressed: () async {
-                            await ref.read(workoutRepositoryProvider).saveGoals(const GoalTargets.none());
-                            if (context.mounted) _showMessage(context, 'Goal removed.');
+                            await ref
+                                .read(workoutRepositoryProvider)
+                                .saveGoals(const GoalTargets.none());
+                            if (context.mounted) {
+                              _showMessage(context, 'Goal removed.');
+                            }
                           },
-                          icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                          icon: const Icon(
+                            Icons.delete_outline_rounded,
+                            size: 18,
+                          ),
                           label: const Text('Remove goal'),
                         ),
                       ),
@@ -181,10 +192,19 @@ class SettingsScreen extends ConsumerWidget {
             child: Column(
               children: [
                 _SettingTile(
-                  icon: Icons.videocam_outlined,
-                  title: 'Camera detection',
-                  subtitle: 'On-device face distance tracking',
-                  trailing: const _StatusPill(label: 'On-device'),
+                  icon: countingMode == RepCountingMode.auto
+                      ? Icons.videocam_outlined
+                      : Icons.touch_app_outlined,
+                  title: 'Rep counting mode',
+                  subtitle: countingMode == RepCountingMode.auto
+                      ? 'Automatic camera detection plus manual correction'
+                      : 'Manual only — camera and detection are disabled',
+                  trailing: _StatusPill(
+                    label: countingMode == RepCountingMode.auto
+                        ? 'Auto'
+                        : 'Manual',
+                  ),
+                  onTap: () => _editCountingMode(context, ref, countingMode),
                 ),
                 const Divider(indent: 64),
                 _SettingTile(
@@ -250,10 +270,10 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   static String _periodHint(GoalPeriod period) => switch (period) {
-        GoalPeriod.daily => 'per day',
-        GoalPeriod.weekly => 'per week',
-        GoalPeriod.monthly => 'per month',
-      };
+    GoalPeriod.daily => 'per day',
+    GoalPeriod.weekly => 'per week',
+    GoalPeriod.monthly => 'per month',
+  };
 
   static Future<void> _editGoal(
     BuildContext context,
@@ -261,7 +281,9 @@ class SettingsScreen extends ConsumerWidget {
     GoalTargets goals,
   ) async {
     var period = goals.period ?? GoalPeriod.daily;
-    final controller = TextEditingController(text: goals.target?.toString() ?? '');
+    final controller = TextEditingController(
+      text: goals.target?.toString() ?? '',
+    );
 
     final saved = await showDialog<bool>(
       context: context,
@@ -280,8 +302,14 @@ class SettingsScreen extends ConsumerWidget {
               SegmentedButton<GoalPeriod>(
                 segments: const [
                   ButtonSegment(value: GoalPeriod.daily, label: Text('Daily')),
-                  ButtonSegment(value: GoalPeriod.weekly, label: Text('Weekly')),
-                  ButtonSegment(value: GoalPeriod.monthly, label: Text('Monthly')),
+                  ButtonSegment(
+                    value: GoalPeriod.weekly,
+                    label: Text('Weekly'),
+                  ),
+                  ButtonSegment(
+                    value: GoalPeriod.monthly,
+                    label: Text('Monthly'),
+                  ),
                 ],
                 selected: {period},
                 onSelectionChanged: (v) => setState(() => period = v.first),
@@ -317,10 +345,68 @@ class SettingsScreen extends ConsumerWidget {
       _showMessage(context, 'Enter a goal of at least 1.');
       return;
     }
-    await ref.read(workoutRepositoryProvider).saveGoals(
-      GoalTargets(period: period, target: value),
-    );
+    await ref
+        .read(workoutRepositoryProvider)
+        .saveGoals(GoalTargets(period: period, target: value));
     if (context.mounted) _showMessage(context, '${period.label} goal saved.');
+  }
+
+  static Future<void> _editCountingMode(
+    BuildContext context,
+    WidgetRef ref,
+    RepCountingMode current,
+  ) async {
+    final next = await showDialog<RepCountingMode>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Rep counting mode'),
+        children: [
+          for (final option in RepCountingMode.values)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, option),
+              child: Row(
+                children: [
+                  Icon(
+                    option == current
+                        ? Icons.radio_button_checked_rounded
+                        : Icons.radio_button_unchecked_rounded,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          option == RepCountingMode.auto ? 'Auto' : 'Manual',
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          option == RepCountingMode.auto
+                              ? 'Camera counts reps, with manual correction.'
+                              : 'Count reps yourself; camera stays off.',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+    if (next == null || next == current || !context.mounted) return;
+    ref.read(savedRepCountingModeProvider.notifier).set(next);
+    await ref
+        .read(workoutRepositoryProvider)
+        .saveSetting(PrefKeys.repCountingMode, next.name);
+    if (context.mounted) {
+      _showMessage(
+        context,
+        'Rep counting set to ${next == RepCountingMode.auto ? 'Auto' : 'Manual'}.',
+      );
+    }
   }
 
   static Future<void> _editRestSeconds(

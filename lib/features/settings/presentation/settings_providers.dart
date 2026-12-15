@@ -3,12 +3,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/theme_mode_provider.dart';
 import '../../../data/repositories/workout_repository_provider.dart';
+import '../../workout/domain/rep_counting_mode.dart';
 import '../../workout/domain/rep_detector.dart';
 
 /// Preference keys stored in Drift `app_settings`.
 abstract final class PrefKeys {
   static const themeMode = 'theme_mode';
   static const sensitivity = 'detection_sensitivity';
+  static const repCountingMode = 'rep_counting_mode';
   static const restSeconds = 'rest_seconds';
   static const haptics = 'haptics_enabled';
 
@@ -33,6 +35,13 @@ final settingsBootstrapProvider = FutureProvider<void>((ref) async {
         .set(parseSensitivity(sensitivity));
   }
 
+  final countingMode = await repo.getSetting(PrefKeys.repCountingMode);
+  if (countingMode != null) {
+    ref
+        .read(savedRepCountingModeProvider.notifier)
+        .set(parseRepCountingMode(countingMode));
+  }
+
   final rest = await repo.getSetting(PrefKeys.restSeconds);
   if (rest != null) {
     ref.read(savedRestSecondsProvider.notifier).set(parseRestSeconds(rest));
@@ -48,6 +57,12 @@ final settingsBootstrapProvider = FutureProvider<void>((ref) async {
 final savedSensitivityProvider =
     NotifierProvider<SavedValueNotifier<RepSensitivity>, RepSensitivity>(
       () => SavedValueNotifier<RepSensitivity>(RepSensitivity.normal),
+    );
+
+/// Persisted rep-counting mode. Applied to new sessions.
+final savedRepCountingModeProvider =
+    NotifierProvider<SavedValueNotifier<RepCountingMode>, RepCountingMode>(
+      () => SavedValueNotifier<RepCountingMode>(RepCountingMode.auto),
     );
 
 /// Persisted rest-timer duration (seconds, >= 15).
@@ -74,6 +89,13 @@ RepSensitivity parseSensitivity(String value) {
   return RepSensitivity.values.firstWhere(
     (s) => s.name == value,
     orElse: () => RepSensitivity.normal,
+  );
+}
+
+RepCountingMode parseRepCountingMode(String value) {
+  return RepCountingMode.values.firstWhere(
+    (m) => m.name == value,
+    orElse: () => RepCountingMode.auto,
   );
 }
 
