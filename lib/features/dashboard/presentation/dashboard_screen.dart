@@ -30,7 +30,8 @@ class DashboardScreen extends ConsumerWidget {
 
           final goal = data.goals;
           final goalProgress = data.goalProgress;
-          final todayUnit = goal.period == GoalPeriod.daily && goal.target != null
+          final todayUnit =
+              goal.period == GoalPeriod.daily && goal.target != null
               ? '/ ${goal.target}'
               : 'reps';
 
@@ -78,7 +79,7 @@ class DashboardScreen extends ConsumerWidget {
                 _VacationBanner(label: vacationLabel),
               ],
               const SizedBox(height: 24),
-              _StartWorkoutCard(onStart: () => context.push('/workout')),
+              _StartWorkoutCard(onStart: () => context.push('/countdown')),
               const SizedBox(height: 16),
               Row(
                 children: [

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
 import '../../features/history/presentation/history_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
+import '../../features/workout/presentation/workout_countdown_screen.dart';
 import '../../features/workout/presentation/workout_screen.dart';
 import '../shell/app_shell.dart';
 
@@ -45,6 +46,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
         ],
+      ),
+      GoRoute(
+        path: '/countdown',
+        name: 'workoutCountdown',
+        builder: (context, state) => const WorkoutCountdownScreen(),
       ),
       GoRoute(
         path: '/workout',
