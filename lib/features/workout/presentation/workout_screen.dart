@@ -950,7 +950,7 @@ class _WorkoutControls extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16),
       child: Padding(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.all(14),
         child: Column(
           children: [
             Row(
@@ -965,7 +965,7 @@ class _WorkoutControls extends StatelessWidget {
                     primary: true,
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Expanded(
                   child: _ControlButton(
                     icon: Icons.stop_rounded,
@@ -976,7 +976,7 @@ class _WorkoutControls extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             Row(
               children: [
                 Expanded(
@@ -988,7 +988,7 @@ class _WorkoutControls extends StatelessWidget {
                     compact: true,
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Expanded(
                   child: _ControlButton(
                     icon: Icons.add_circle_outline_rounded,
@@ -998,7 +998,7 @@ class _WorkoutControls extends StatelessWidget {
                     compact: true,
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Expanded(
                   child: _ControlButton(
                     icon: Icons.access_alarm_rounded,
@@ -1051,14 +1051,44 @@ class _ControlButton extends StatelessWidget {
       );
     }
 
+    if (compact) {
+      // Keep compact controls on a single line even on narrow screens or
+      // with large text scaling; FittedBox shrinks the row instead of letting
+      // the label wrap into multiple lines.
+      return OutlinedButton(
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(0, 42),
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          side: BorderSide(color: colors.outlineVariant),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          textStyle: theme.textTheme.labelMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.center,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 16),
+              const SizedBox(width: 4),
+              Text(label, maxLines: 1, softWrap: false),
+            ],
+          ),
+        ),
+      );
+    }
+
     return OutlinedButton.icon(
       onPressed: onPressed,
       icon: Icon(icon, size: 18),
       label: Text(label),
       style: OutlinedButton.styleFrom(
-        minimumSize: compact
-            ? const Size(0, 40)
-            : const Size(double.infinity, 54),
+        minimumSize: const Size(double.infinity, 54),
         side: BorderSide(color: colors.outlineVariant),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
