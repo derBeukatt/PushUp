@@ -165,7 +165,9 @@ class _WorkoutCountdownScreenState
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      _remaining == 1 ? 'Starting your workout…' : 'Prop up your phone and get ready for the first rep.',
+                      _remaining == 1
+                          ? 'Starting your workout…'
+                          : 'Get into your push-up start position.',
                       key: ValueKey('hint-$_remaining'),
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: Colors.white.withValues(alpha: 0.66),
@@ -408,7 +410,7 @@ class _PositionHintCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Frame your face',
+                  'Push-up start position',
                   style: theme.textTheme.titleSmall?.copyWith(
                     color: Colors.white,
                     fontWeight: FontWeight.w700,
@@ -416,7 +418,8 @@ class _PositionHintCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Keep your face centered in the camera while you move.',
+                  'Prop up your phone, hold the top of a push-up, and keep '
+                  'your face centered in the camera.',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: Colors.white.withValues(alpha: 0.62),
                     height: 1.35,

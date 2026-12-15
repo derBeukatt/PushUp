@@ -106,6 +106,8 @@ void main() {
 
     expect(find.byType(WorkoutCountdownScreen), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
+    expect(find.text('Get into your push-up start position.'), findsOneWidget);
+    expect(find.text('Push-up start position'), findsOneWidget);
     expect(camera.initializeCalls, 0);
 
     await tester.pump(const Duration(seconds: 1));
