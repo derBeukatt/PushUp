@@ -4,7 +4,6 @@ import 'package:camera/camera.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 
 import '../../../data/repositories/workout_repository_provider.dart';
 import '../../settings/presentation/settings_providers.dart';
@@ -12,6 +11,8 @@ import '../domain/rep_detector.dart';
 import '../domain/rest_timer.dart';
 import '../data/camera_service.dart';
 import '../data/face_detector_service.dart';
+import '../data/face_detector_service_mediapipe.dart';
+import '../data/face_model.dart';
 
 /// The camera abstraction used by the workout screen.
 final cameraServiceProvider = Provider<CameraService>((ref) {
@@ -20,7 +21,7 @@ final cameraServiceProvider = Provider<CameraService>((ref) {
 
 /// The face-detection abstraction used by the workout screen.
 final faceDetectorServiceProvider = Provider<FaceDetectorService>((ref) {
-  return FaceDetectorServiceImpl();
+  return MediaPipeFaceDetectorService();
 });
 
 /// Effective sensitivity used for a new session, seeded from saved setting.

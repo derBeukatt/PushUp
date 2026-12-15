@@ -1,9 +1,7 @@
 import 'package:camera/camera.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 
-import '../data/face_detector_service.dart';
 import '../domain/rep_detector.dart';
 import 'workout_providers.dart';
 
@@ -86,31 +84,6 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
             tooltip: 'Recalibrate',
             onPressed: () =>
                 ref.read(repDetectorProvider.notifier).recalibrate(),
-          ),
-          // Debug: Cycle through rotations to test iOS face detection
-          IconButton(
-            icon: const Icon(Icons.rotate_90_degrees_ccw_rounded),
-            tooltip: 'Cycle rotation (debug)',
-            onPressed: () {
-              const rotations = [
-                InputImageRotation.rotation0deg,
-                InputImageRotation.rotation90deg,
-                InputImageRotation.rotation180deg,
-                InputImageRotation.rotation270deg,
-              ];
-              final current = FaceDetectorServiceImpl.forcedRotation ?? InputImageRotation.rotation0deg;
-              final idx = rotations.indexOf(current);
-              final next = rotations[(idx + 1) % rotations.length];
-              FaceDetectorServiceImpl.forcedRotation = next;
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Rotation: $next')),
-              );
-              // Restart session to apply new rotation
-              ref.read(repDetectorProvider.notifier).stopSession();
-              Future.delayed(const Duration(milliseconds: 500), () {
-                ref.read(repDetectorProvider.notifier).startSession();
-              });
-            },
           ),
         ],
       ),
