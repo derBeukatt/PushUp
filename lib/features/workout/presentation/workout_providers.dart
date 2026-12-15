@@ -9,6 +9,7 @@ import 'package:sensors_plus/sensors_plus.dart';
 import '../../../data/repositories/workout_repository_provider.dart';
 import '../../settings/presentation/settings_providers.dart';
 import '../domain/device_tilt_stabilizer.dart';
+import '../domain/face_metric.dart';
 import '../domain/face_presence_stabilizer.dart';
 import '../domain/rep_counting_mode.dart';
 import '../domain/rep_detector.dart';
@@ -16,7 +17,6 @@ import '../domain/rest_timer.dart';
 import '../data/camera_service.dart';
 import '../data/face_detector_service.dart';
 import '../data/face_detector_service_mediapipe.dart';
-import '../data/face_model.dart';
 
 /// The camera abstraction used by the workout screen.
 final cameraServiceProvider = Provider<CameraService>((ref) {
@@ -260,7 +260,13 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
         try {
           final faces = await faceDetector.detect(image);
           final now = DateTime.now();
-          final rawMetric = faces.isNotEmpty ? _faceArea(faces.first) : null;
+          final rawMetric = faces.isEmpty
+              ? null
+              : reliableFaceAreaMetric(
+                  faces.first.boundingBox,
+                  frameWidth: image.width,
+                  frameHeight: image.height,
+                );
 
           // Debounce presence so brief detector dropouts do not flip the
           // stage UI or interrupt a rep that is already in progress.
@@ -421,11 +427,6 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
       repCount: 0,
       phase: RepPhase.up,
     );
-  }
-
-  double _faceArea(Face face) {
-    final box = face.boundingBox;
-    return box.width.toDouble() * box.height.toDouble();
   }
 }
 
