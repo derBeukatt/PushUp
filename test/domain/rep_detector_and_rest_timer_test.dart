@@ -179,6 +179,35 @@ void main() {
       expect(result.repCount, 0);
     });
 
+    test('calibration restarts if the face disappears', () {
+      final detector = RepDetector(sensitivity: RepSensitivity.normal);
+      final now = DateTime(2026, 12, 14, 8, 0, 0);
+
+      detector.detect(faceMetric: 100.0, now: now);
+      detector.detect(
+        faceMetric: null,
+        now: now.add(const Duration(milliseconds: 400)),
+      );
+      var result = detector.detect(
+        faceMetric: 100.0,
+        now: now.add(const Duration(milliseconds: 500)),
+      );
+      expect(result.status, DetectorStatus.calibrating);
+
+      // Restarted calibration needs a full second from the returning face.
+      result = detector.detect(
+        faceMetric: 100.0,
+        now: now.add(const Duration(milliseconds: 1400)),
+      );
+      expect(result.status, DetectorStatus.calibrating);
+      result = detector.detect(
+        faceMetric: 100.0,
+        now: now.add(const Duration(milliseconds: 1500)),
+      );
+      expect(result.status, DetectorStatus.counting);
+      expect(result.baseline, 100.0);
+    });
+
     test('user pause freezes the detector', () {
       final detector = RepDetector(sensitivity: RepSensitivity.normal);
       detector.setBaseline(100.0);

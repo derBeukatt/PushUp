@@ -10,6 +10,7 @@ import '../../../data/repositories/workout_repository_provider.dart';
 import '../../settings/presentation/settings_providers.dart';
 import '../domain/device_tilt_stabilizer.dart';
 import '../domain/face_metric.dart';
+import '../domain/face_metric_smoother.dart';
 import '../domain/face_position_stabilizer.dart';
 import '../domain/face_presence_stabilizer.dart';
 import '../domain/rep_counting_mode.dart';
@@ -169,6 +170,7 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
   FaceDetectorService? _faceDetector;
   FacePresenceStabilizer _facePresence = FacePresenceStabilizer();
   FacePositionStabilizer _facePosition = FacePositionStabilizer();
+  FaceMetricSmoother _faceMetricSmoother = FaceMetricSmoother();
   DeviceTiltStabilizer _deviceTilt = DeviceTiltStabilizer();
   StreamSubscription<AccelerometerEvent>? _accelerometerSubscription;
   StreamSubscription<GyroscopeEvent>? _gyroscopeSubscription;
@@ -218,6 +220,7 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
     if (countingMode == RepCountingMode.manual) {
       _facePresence = FacePresenceStabilizer();
       _facePosition = FacePositionStabilizer();
+      _faceMetricSmoother = FaceMetricSmoother();
       _deviceTilt = DeviceTiltStabilizer();
       _lastFaceMetric = null;
       state = RepDetectorState(
@@ -255,6 +258,7 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
 
     _facePresence = FacePresenceStabilizer();
     _facePosition = FacePositionStabilizer();
+    _faceMetricSmoother = FaceMetricSmoother();
     _deviceTilt = DeviceTiltStabilizer();
     _startMotionSensors();
     _lastFaceMetric = null;
@@ -299,10 +303,10 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
             if (area == null || center == null) {
               facePositionUnreliable = true;
             } else if (state.baseline == null) {
-              rawMetric = area;
+              rawMetric = _faceMetricSmoother.add(area);
               rawCenter = center;
             } else if (_facePosition.isAligned(center)) {
-              rawMetric = area;
+              rawMetric = _faceMetricSmoother.add(area);
               rawCenter = center;
             } else {
               // Face drifted toward the edge of the frame: ignore it and
@@ -333,6 +337,7 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
             detectorMetric = rawMetric ?? _lastFaceMetric;
           } else {
             _lastFaceMetric = null;
+            _faceMetricSmoother.reset();
           }
 
           final deviceStable = _deviceTilt.isStable(now);
@@ -444,6 +449,7 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
     _faceDetector = null;
     _facePresence.reset();
     _facePosition.reset();
+    _faceMetricSmoother.reset();
     _deviceTilt.reset();
     _lastFaceMetric = null;
   }
@@ -474,6 +480,7 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
   void recalibrate() {
     if (state.countingMode == RepCountingMode.manual) return;
     _facePosition.reset();
+    _faceMetricSmoother.reset();
     _deviceTilt.resetBaseline();
     state = state.copyWith(
       detector: RepDetector(sensitivity: state.detector.sensitivity),

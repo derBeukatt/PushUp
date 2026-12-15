@@ -214,10 +214,13 @@ class RepDetector {
       );
     }
 
-    // No face: pause counting gracefully.
+    // No face: pause counting gracefully and discard partial calibration so
+    // it cannot finish instantly with stale samples when the face returns.
     if (faceMetric == null) {
       _downSince = null;
       _peakMetric = null;
+      _calibrationSamples.clear();
+      _calibrationStartedAt = null;
       _status = DetectorStatus.noFace;
       return RepDetectorResult(
         repCount: _repCount,
@@ -231,6 +234,7 @@ class RepDetector {
     // Auto-calibration: collect samples while the user holds the top
     // position, then adopt the average as the baseline.
     if (_baseline == null) {
+      _status = DetectorStatus.calibrating;
       final startedAt = _calibrationStartedAt ?? now;
       _calibrationStartedAt = startedAt;
       _calibrationSamples.add((faceMetric, now));
@@ -246,7 +250,7 @@ class RepDetector {
       return RepDetectorResult(
         repCount: _repCount,
         phase: _phase,
-        status: DetectorStatus.calibrating,
+        status: _status,
         baseline: _baseline,
         progressTowardDown: 0.0,
         faceMetric: faceMetric,
