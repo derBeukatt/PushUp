@@ -49,6 +49,17 @@ void main() {
       }
     });
 
+    test('normalizes the face center into frame coordinates', () {
+      final center = normalizedFaceCenter(
+        const Rect.fromLTWH(400, 200, 200, 200),
+        frameWidth: 1000,
+        frameHeight: 1000,
+      );
+      expect(center, isNotNull);
+      expect(center!.dx, closeTo(0.5, 0.0001));
+      expect(center.dy, closeTo(0.3, 0.0001));
+    });
+
     test('rejects degenerate boxes and invalid frame sizes', () {
       expect(
         reliableFaceAreaMetric(
