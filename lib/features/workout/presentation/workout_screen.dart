@@ -66,6 +66,10 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
   Widget build(BuildContext context) {
     final workoutState = ref.watch(repDetectorProvider);
     final restTimer = ref.watch(restTimerProvider);
+    final startedAt = workoutState.sessionStartedAt;
+    final elapsed = startedAt == null
+        ? Duration.zero
+        : DateTime.now().difference(startedAt);
 
     return Scaffold(
       appBar: AppBar(
@@ -99,6 +103,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
                 isInitialized: ref.read(cameraServiceProvider).isInitialized,
                 faceVisible: workoutState.faceVisible,
                 workoutState: workoutState,
+                elapsed: elapsed,
               ),
             ),
             if (_cameraInitError || workoutState.error != null) ...[
@@ -114,15 +119,12 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
                 },
               ),
             ],
-            // Session status bar.
-            const SizedBox(height: 10),
-            _SessionBar(workoutState: workoutState),
-            const SizedBox(height: 8),
             // Calibration / detection hint.
+            const SizedBox(height: 10),
             _DetectionHint(workoutState: workoutState),
-            const SizedBox(height: 14),
             // Rest timer overlay (shown when running).
-            if (restTimer.timer.isRunning || restTimer.expired)
+            if (restTimer.timer.isRunning || restTimer.expired) ...[
+              const SizedBox(height: 10),
               _RestTimerPanel(
                 remaining: restTimer.timer.remainingAt(DateTime.now()),
                 isRunning: restTimer.timer.isRunning,
@@ -134,6 +136,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
                 onRemove: () =>
                     ref.read(restTimerProvider.notifier).adjustSeconds(-15),
               ),
+            ],
             const SizedBox(height: 12),
             // Primary controls.
             _WorkoutControls(
@@ -177,12 +180,14 @@ class _WorkoutStage extends StatelessWidget {
     required this.isInitialized,
     required this.faceVisible,
     required this.workoutState,
+    required this.elapsed,
   });
 
   final CameraController? controller;
   final bool isInitialized;
   final bool faceVisible;
   final RepDetectorState workoutState;
+  final Duration elapsed;
 
   @override
   Widget build(BuildContext context) {
@@ -216,6 +221,65 @@ class _WorkoutStage extends StatelessWidget {
                 ),
               ),
             ),
+          // Session timer stays visible over both the camera and the overlay.
+          Positioned(
+            top: 14,
+            right: 14,
+            child: _SessionTimerPill(elapsed: elapsed),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SessionTimerPill extends StatelessWidget {
+  const _SessionTimerPill({required this.elapsed});
+
+  final Duration elapsed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final totalSeconds = elapsed.inSeconds;
+    final minutes = totalSeconds ~/ 60;
+    final seconds = totalSeconds % 60;
+    final timeText =
+        '${minutes.toString().padLeft(2, '0')}:'
+        '${seconds.toString().padLeft(2, '0')}';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.68),
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(color: colors.primary.withValues(alpha: 0.55)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.timer_outlined, size: 16, color: colors.primary),
+          const SizedBox(width: 6),
+          // Tabular digits plus a fixed width keep the pill from resizing as
+          // the elapsed time changes (e.g. narrower "1" digits in 00:11).
+          SizedBox(
+            width: 56,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.center,
+              child: Text(
+                timeText,
+                maxLines: 1,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.6,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -680,79 +744,6 @@ class _CameraErrorBar extends StatelessWidget {
   }
 }
 
-class _SessionBar extends StatelessWidget {
-  const _SessionBar({required this.workoutState});
-
-  final RepDetectorState workoutState;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-
-    String label;
-    IconData icon;
-    Color color;
-    switch (workoutState.status) {
-      case DetectorStatus.calibrating:
-        label = 'Calibrating — hold the top plank position';
-        icon = Icons.tune_rounded;
-        color = colors.primary;
-        break;
-      case DetectorStatus.counting:
-        label = 'Counting reps';
-        icon = Icons.fitness_center_rounded;
-        color = colors.primary;
-        break;
-      case DetectorStatus.noFace:
-        label = 'No face detected — move into frame';
-        icon = Icons.visibility_off_rounded;
-        color = colors.onSurfaceVariant;
-        break;
-      case DetectorStatus.paused:
-        label = 'Paused';
-        icon = Icons.pause_circle_rounded;
-        color = colors.onSurfaceVariant;
-        break;
-    }
-
-    final sessionTime = workoutState.sessionStartedAt != null
-        ? DateTime.now().difference(workoutState.sessionStartedAt!).inSeconds
-        : 0;
-
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        child: Row(
-          children: [
-            Icon(icon, size: 18, color: color),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                label,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: color,
-                ),
-              ),
-            ),
-            Text(
-              '${(sessionTime ~/ 60).toString().padLeft(2, '0')}:'
-              '${(sessionTime % 60).toString().padLeft(2, '0')}',
-              style: theme.textTheme.labelMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1.2,
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _DetectionHint extends StatelessWidget {
   const _DetectionHint({required this.workoutState});
 
@@ -852,6 +843,7 @@ class _RestTimerPanel extends StatelessWidget {
                           ? colors.onErrorContainer
                           : colors.onPrimaryContainer,
                       fontWeight: FontWeight.w800,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ],
