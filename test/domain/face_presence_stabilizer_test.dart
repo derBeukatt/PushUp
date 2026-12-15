@@ -99,6 +99,37 @@ void main() {
       expect(filter.isPresent, isFalse);
     });
 
+    test('default exit delay clears a face promptly without flicker', () {
+      final filter = FacePresenceStabilizer();
+      filter.update(hasFace: true, now: t0);
+      expect(
+        filter.update(
+          hasFace: true,
+          now: t0.add(const Duration(milliseconds: 200)),
+        ),
+        isTrue,
+      );
+
+      final missingStart = t0.add(const Duration(seconds: 1));
+      expect(filter.update(hasFace: false, now: missingStart), isTrue);
+      // Brief dropouts shorter than the exit delay keep the face present.
+      expect(
+        filter.update(
+          hasFace: false,
+          now: missingStart.add(const Duration(milliseconds: 300)),
+        ),
+        isTrue,
+      );
+      // Sustained absence clears the face at 450ms, not 700ms.
+      expect(
+        filter.update(
+          hasFace: false,
+          now: missingStart.add(const Duration(milliseconds: 450)),
+        ),
+        isFalse,
+      );
+    });
+
     test('clearing and resetting require a fresh enter delay', () {
       final filter = FacePresenceStabilizer(
         enterDelay: const Duration(milliseconds: 200),

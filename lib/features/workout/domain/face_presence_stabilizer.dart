@@ -12,13 +12,17 @@
 class FacePresenceStabilizer {
   FacePresenceStabilizer({
     this.enterDelay = const Duration(milliseconds: 200),
-    this.exitDelay = const Duration(milliseconds: 700),
+    this.exitDelay = const Duration(milliseconds: 450),
   });
 
   /// How long a face must be detected before becoming present.
   final Duration enterDelay;
 
   /// How long a face may be missing before being treated as gone.
+  ///
+  /// Kept long enough to ride out brief single-frame detection dropouts, but
+  /// short enough that stepping out of frame returns to the live camera
+  /// quickly.
   final Duration exitDelay;
 
   bool _present = false;
