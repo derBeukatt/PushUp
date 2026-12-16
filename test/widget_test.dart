@@ -8,7 +8,11 @@ import 'package:pushup_tracker/domain/models/goal_targets.dart';
 import 'package:pushup_tracker/domain/models/local_date.dart';
 import 'package:pushup_tracker/domain/models/streak_result.dart';
 import 'package:pushup_tracker/features/settings/presentation/settings_providers.dart';
+import 'package:pushup_tracker/features/workout/data/speech_recognition_service.dart';
 import 'package:pushup_tracker/features/workout/domain/rep_counting_mode.dart';
+import 'package:pushup_tracker/features/workout/domain/voice_language.dart';
+import 'package:pushup_tracker/features/workout/domain/voice_session_state.dart';
+import 'package:pushup_tracker/features/workout/presentation/voice_providers.dart';
 import 'package:pushup_tracker/features/workout/presentation/workout_countdown_screen.dart';
 import 'package:pushup_tracker/features/workout/presentation/workout_screen.dart';
 
@@ -81,5 +85,42 @@ void main() {
     expect(find.byType(WorkoutScreen), findsOneWidget);
     expect(find.byType(WorkoutCountdownScreen), findsNothing);
     expect(find.text('MANUAL'), findsOneWidget);
+  });
+
+  testWidgets('voice mode starts the workout without the countdown', (
+    tester,
+  ) async {
+    final data = _dashboardData();
+    final speech = FakeSpeechRecognitionService(
+      availableLocales: const [
+        VoiceLocale(localeId: 'en_US', name: 'English (United States)'),
+      ],
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appBootstrapProvider.overrideWith((ref) async {}),
+          dashboardDataProvider.overrideWith((ref) => Stream.value(data)),
+          savedRepCountingModeProvider.overrideWith(
+            () => SavedValueNotifier<RepCountingMode>(RepCountingMode.voice),
+          ),
+          savedVoiceLanguageProvider.overrideWith(
+            () => SavedValueNotifier<VoiceLanguage>(VoiceLanguage.english),
+          ),
+          speechRecognitionServiceProvider.overrideWithValue(speech),
+        ],
+        child: const PushUpApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Start workout'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.byType(WorkoutScreen), findsOneWidget);
+    expect(find.byType(WorkoutCountdownScreen), findsNothing);
+    expect(find.text('LISTENING'), findsOneWidget);
   });
 }

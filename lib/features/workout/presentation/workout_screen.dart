@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../domain/rep_counting_mode.dart';
 import '../domain/rep_detector.dart';
+import '../domain/voice_session_state.dart';
+import 'voice_workout_stage.dart';
 import 'workout_providers.dart';
 
 /// Active workout session screen.
@@ -86,7 +88,10 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
   Widget build(BuildContext context) {
     final workoutState = ref.watch(repDetectorProvider);
     final restTimer = ref.watch(restTimerProvider);
-    final isManualMode = workoutState.countingMode == RepCountingMode.manual;
+    final mode = workoutState.countingMode;
+    final isVoiceMode = mode == RepCountingMode.voice;
+    final usesCamera = mode.usesCamera;
+    final isResting = restTimer.timer.isRunning || restTimer.timer.isPaused;
     final elapsed = workoutState.workoutTimer.elapsedAt(DateTime.now());
 
     return Scaffold(
@@ -101,7 +106,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
           },
         ),
         actions: [
-          if (!isManualMode)
+          if (mode == RepCountingMode.auto)
             IconButton(
               icon: const Icon(Icons.refresh_rounded),
               tooltip: 'Recalibrate',
@@ -118,19 +123,38 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
             // manual mode the graphic is always shown and the camera stays off.
             Expanded(
               flex: 3,
-              child: _WorkoutStage(
-                controller: isManualMode
-                    ? null
-                    : ref.read(cameraServiceProvider).controller,
-                isInitialized:
-                    !isManualMode &&
-                    ref.read(cameraServiceProvider).isInitialized,
-                faceVisible: workoutState.faceVisible,
-                workoutState: workoutState,
-                elapsed: elapsed,
-              ),
+              child: isVoiceMode
+                  ? VoiceWorkoutStage(
+                      workoutState: workoutState,
+                      isResting: isResting,
+                    )
+                  : _WorkoutStage(
+                      controller: usesCamera
+                          ? ref.read(cameraServiceProvider).controller
+                          : null,
+                      isInitialized:
+                          usesCamera &&
+                          ref.read(cameraServiceProvider).isInitialized,
+                      faceVisible: workoutState.faceVisible,
+                      workoutState: workoutState,
+                      elapsed: elapsed,
+                    ),
             ),
-            if (!isManualMode &&
+            if (isVoiceMode &&
+                (workoutState.voice.isUnavailable ||
+                    workoutState.voice.errorMessage != null)) ...[
+              const SizedBox(height: 8),
+              _VoiceStatusBar(
+                message:
+                    workoutState.voice.errorMessage ??
+                    'Speech recognition is unavailable. Use +1 to count.',
+                onRetry:
+                    workoutState.voice.status ==
+                        VoiceSessionStatus.permissionDenied
+                    ? null
+                    : () => ref.read(repDetectorProvider.notifier).retryVoice(),
+              ),
+            ] else if (usesCamera &&
                 (_cameraInitError || workoutState.error != null)) ...[
               const SizedBox(height: 8),
               _CameraErrorBar(
@@ -793,6 +817,43 @@ class _CameraErrorBar extends StatelessWidget {
   }
 }
 
+class _VoiceStatusBar extends StatelessWidget {
+  const _VoiceStatusBar({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      color: colors.errorContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            Icon(Icons.mic_off_rounded, color: colors.onErrorContainer),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                message,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.onErrorContainer,
+                ),
+              ),
+            ),
+            if (onRetry != null)
+              TextButton(onPressed: onRetry, child: const Text('Retry')),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _DetectionHint extends StatelessWidget {
   const _DetectionHint({required this.workoutState});
 
@@ -808,6 +869,20 @@ class _DetectionHint extends StatelessWidget {
       hint = workoutState.status == DetectorStatus.paused
           ? 'Session paused. Tap resume to keep counting.'
           : 'Manual mode is active. Tap +1 rep after each push-up.';
+    } else if (workoutState.countingMode == RepCountingMode.voice) {
+      if (workoutState.isPaused) {
+        hint = 'Session paused. Tap resume to keep counting.';
+      } else if (workoutState.voice.status ==
+          VoiceSessionStatus.permissionDenied) {
+        hint =
+            'Microphone permission denied — enable it in Settings, '
+            'or use +1 to count manually.';
+      } else if (workoutState.voice.isUnavailable) {
+        hint = 'Speech recognition is unavailable. Use +1 to count manually.';
+      } else {
+        hint =
+            'Voice mode is active. Count out loud; the mic sets the counter.';
+      }
     } else if (workoutState.status == DetectorStatus.calibrating) {
       hint = 'Position your phone facing your plank. Hold still to calibrate.';
     } else if (workoutState.status == DetectorStatus.noFace) {

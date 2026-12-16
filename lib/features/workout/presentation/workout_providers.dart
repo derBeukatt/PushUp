@@ -218,6 +218,7 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
   VoiceRepCounter? _voiceCounter;
   Timer? _voiceRestartTimer;
   Timer? _voicePulseTimer;
+  Timer? _voiceTranscriptTimer;
   String? _voiceLocaleId;
   bool _voicePreferOnDevice = true;
   bool _voiceStarting = false;
@@ -237,6 +238,8 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
       _voiceRestartTimer = null;
       _voicePulseTimer?.cancel();
       _voicePulseTimer = null;
+      _voiceTranscriptTimer?.cancel();
+      _voiceTranscriptTimer = null;
       final speechService = _speechService;
       _speechService = null;
       if (speechService != null) {
@@ -621,6 +624,8 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
     final confidence = transcript.confidence;
     final lowConfidence = confidence != null && confidence < 0.35;
 
+    if (text.isNotEmpty) _scheduleVoiceTranscriptClear();
+
     if (number == null) {
       state = state.copyWith(
         voice: state.voice.copyWith(
@@ -751,6 +756,19 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
     });
   }
 
+  void _scheduleVoiceTranscriptClear() {
+    _voiceTranscriptTimer?.cancel();
+    _voiceTranscriptTimer = Timer(const Duration(seconds: 4), () {
+      if (!ref.mounted) return;
+      state = state.copyWith(
+        voice: state.voice.copyWith(
+          lastTranscript: '',
+          clearLastSpokenNumber: true,
+        ),
+      );
+    });
+  }
+
   void _syncVoiceListening() {
     if (!ref.mounted || state.countingMode != RepCountingMode.voice) return;
     if (!state.isSessionActive) return;
@@ -792,6 +810,8 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
     _voiceRestartTimer = null;
     _voicePulseTimer?.cancel();
     _voicePulseTimer = null;
+    _voiceTranscriptTimer?.cancel();
+    _voiceTranscriptTimer = null;
     final service = _speechService;
     _speechService = null;
     if (service != null) unawaited(service.cancel());

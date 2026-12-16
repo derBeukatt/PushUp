@@ -85,7 +85,7 @@ class DashboardScreen extends ConsumerWidget {
                 onStart: () {
                   final mode = ref.read(savedRepCountingModeProvider);
                   context.push(
-                    mode == RepCountingMode.manual ? '/workout' : '/countdown',
+                    mode == RepCountingMode.auto ? '/countdown' : '/workout',
                   );
                 },
               ),

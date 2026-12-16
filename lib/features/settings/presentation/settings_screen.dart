@@ -10,6 +10,7 @@ import '../../../domain/models/vacation_period.dart';
 import '../../../domain/services/vacation_calendar.dart';
 import '../../workout/domain/rep_counting_mode.dart';
 import '../../workout/domain/rep_detector.dart';
+import '../../workout/domain/voice_language.dart';
 import '../../workout/domain/workout_rest_behavior.dart';
 import 'settings_providers.dart';
 
@@ -28,6 +29,8 @@ class SettingsScreen extends ConsumerWidget {
     final restSeconds = ref.watch(savedRestSecondsProvider);
     final restBehavior = ref.watch(savedWorkoutRestBehaviorProvider);
     final haptics = ref.watch(hapticsEnabledProvider);
+    final voiceLanguage = ref.watch(savedVoiceLanguageProvider);
+    final voicePreferOnDevice = ref.watch(voicePreferOnDeviceProvider);
     final today = LocalDate.fromDateTime(DateTime.now());
 
     VacationPeriod? active;
@@ -194,20 +197,62 @@ class SettingsScreen extends ConsumerWidget {
             child: Column(
               children: [
                 _SettingTile(
-                  icon: countingMode == RepCountingMode.auto
-                      ? Icons.videocam_outlined
-                      : Icons.touch_app_outlined,
+                  icon: _modeIcon(countingMode),
                   title: 'Rep counting mode',
-                  subtitle: countingMode == RepCountingMode.auto
-                      ? 'Automatic camera detection plus manual correction'
-                      : 'Manual only — camera and detection are disabled',
-                  trailing: _StatusPill(
-                    label: countingMode == RepCountingMode.auto
-                        ? 'Auto'
-                        : 'Manual',
-                  ),
+                  subtitle: _modeDescription(countingMode),
+                  trailing: _StatusPill(label: _modeLabel(countingMode)),
                   onTap: () => _editCountingMode(context, ref, countingMode),
                 ),
+                if (countingMode == RepCountingMode.voice) ...[
+                  const Divider(indent: 64),
+                  _SettingTile(
+                    icon: Icons.translate_rounded,
+                    title: 'Voice language',
+                    subtitle: _voiceLanguageSubtitle(voiceLanguage),
+                    trailing: _StatusPill(label: voiceLanguage.shortLabel),
+                    onTap: () =>
+                        _editVoiceLanguage(context, ref, voiceLanguage),
+                  ),
+                  SwitchListTile(
+                    secondary: Icon(
+                      Icons.mic_none_rounded,
+                      color: colors.onSurfaceVariant,
+                    ),
+                    title: Text(
+                      'Prefer on-device recognition',
+                      style: theme.textTheme.titleSmall,
+                    ),
+                    subtitle: Text(
+                      'Keeps audio on device when the language is downloaded; '
+                      'otherwise the system service may use the network.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                    value: voicePreferOnDevice,
+                    onChanged: (value) async {
+                      ref
+                          .read(voicePreferOnDeviceProvider.notifier)
+                          .set(value);
+                      await ref
+                          .read(workoutRepositoryProvider)
+                          .saveSetting(
+                            PrefKeys.voicePreferOnDevice,
+                            value.toString(),
+                          );
+                    },
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(64, 0, 16, 14),
+                    child: Text(
+                      'Audio is never recorded or stored. The system speech '
+                      'service converts speech to text.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
                 const Divider(indent: 64),
                 _SettingTile(
                   icon: Icons.timer_outlined,
@@ -368,6 +413,39 @@ class SettingsScreen extends ConsumerWidget {
     if (context.mounted) _showMessage(context, '${period.label} goal saved.');
   }
 
+  static IconData _modeIcon(RepCountingMode mode) => switch (mode) {
+    RepCountingMode.auto => Icons.videocam_outlined,
+    RepCountingMode.voice => Icons.mic_none_rounded,
+    RepCountingMode.manual => Icons.touch_app_outlined,
+  };
+
+  static String _modeLabel(RepCountingMode mode) => switch (mode) {
+    RepCountingMode.auto => 'Auto',
+    RepCountingMode.voice => 'Voice',
+    RepCountingMode.manual => 'Manual',
+  };
+
+  static String _modeDescription(RepCountingMode mode) => switch (mode) {
+    RepCountingMode.auto =>
+      'Automatic camera detection plus manual correction',
+    RepCountingMode.voice => 'Count reps out loud — microphone only',
+    RepCountingMode.manual =>
+      'Manual only — camera and detection are disabled',
+  };
+
+  static String _voiceLanguageSubtitle(VoiceLanguage selected) {
+    if (selected != VoiceLanguage.automatic) return selected.nativeLabel;
+    final deviceLanguage = WidgetsBinding
+        .instance
+        .platformDispatcher
+        .locale
+        .languageCode;
+    final resolved = resolveVoiceLanguage(selected, deviceLanguage);
+    return resolved == null
+        ? 'Automatic — device language (digits only)'
+        : 'Automatic — ${resolved.englishLabel}';
+  }
+
   static Future<void> _editCountingMode(
     BuildContext context,
     WidgetRef ref,
@@ -394,14 +472,10 @@ class SettingsScreen extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          option == RepCountingMode.auto ? 'Auto' : 'Manual',
-                        ),
+                        Text(_modeLabel(option)),
                         const SizedBox(height: 2),
                         Text(
-                          option == RepCountingMode.auto
-                              ? 'Camera counts reps, with manual correction.'
-                              : 'Count reps yourself; camera stays off.',
+                          _modeDescription(option),
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
@@ -414,15 +488,103 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
     if (next == null || next == current || !context.mounted) return;
+
+    if (next == RepCountingMode.voice && !ref.read(voiceIntroSeenProvider)) {
+      final acknowledged = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => AlertDialog(
+          title: const Text('Voice counting'),
+          content: const Text(
+            'Voice counting uses your microphone. Say each rep number out '
+            'loud. The system speech service converts it to text; the app '
+            'never records or stores audio. On-device recognition is used '
+            'when available.',
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Got it'),
+            ),
+          ],
+        ),
+      );
+      if (acknowledged != true || !context.mounted) return;
+      ref.read(voiceIntroSeenProvider.notifier).set(true);
+      await ref
+          .read(workoutRepositoryProvider)
+          .saveSetting(PrefKeys.voiceIntroSeen, 'true');
+    }
+
     ref.read(savedRepCountingModeProvider.notifier).set(next);
     await ref
         .read(workoutRepositoryProvider)
         .saveSetting(PrefKeys.repCountingMode, next.name);
     if (context.mounted) {
-      _showMessage(
-        context,
-        'Rep counting set to ${next == RepCountingMode.auto ? 'Auto' : 'Manual'}.',
-      );
+      _showMessage(context, 'Rep counting set to ${_modeLabel(next)}.');
+    }
+  }
+
+  static Future<void> _editVoiceLanguage(
+    BuildContext context,
+    WidgetRef ref,
+    VoiceLanguage current,
+  ) async {
+    final next = await showDialog<VoiceLanguage>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Voice language'),
+        children: [
+          for (final option in VoiceLanguage.values)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, option),
+              child: Row(
+                children: [
+                  Icon(
+                    option == current
+                        ? Icons.radio_button_checked_rounded
+                        : Icons.radio_button_unchecked_rounded,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(option.nativeLabel),
+                        const SizedBox(height: 2),
+                        Text(
+                          option.englishLabel,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
+            child: Text(
+              'Number words are supported in English, German, Spanish, '
+              'French, Italian, Portuguese and Dutch. Other languages work '
+              'when the recognizer returns digits.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (next == null || next == current || !context.mounted) return;
+
+    ref.read(savedVoiceLanguageProvider.notifier).set(next);
+    await ref
+        .read(workoutRepositoryProvider)
+        .saveSetting(PrefKeys.voiceLanguage, next.name);
+    if (context.mounted) {
+      _showMessage(context, 'Voice language set to ${next.nativeLabel}.');
     }
   }
 
