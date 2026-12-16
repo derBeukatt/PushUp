@@ -138,8 +138,8 @@ class SpeechToTextRecognitionService implements SpeechRecognitionService {
           cancelOnError: false,
           onDevice: onDevice,
           listenMode: ListenMode.dictation,
-          pauseFor: const Duration(seconds: 2),
-          listenFor: const Duration(seconds: 45),
+          pauseFor: const Duration(milliseconds: 500),
+          listenFor: const Duration(seconds: 3),
         ),
       );
       return true;
