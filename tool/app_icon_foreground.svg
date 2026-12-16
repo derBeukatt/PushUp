@@ -5,36 +5,34 @@
       <stop offset="0.42" stop-color="#FF7A3F"/>
       <stop offset="1" stop-color="#E53F1B"/>
     </linearGradient>
-    <linearGradient id="figure" gradientUnits="userSpaceOnUse" x1="250" y1="300" x2="820" y2="710">
+    <linearGradient id="figure" gradientUnits="userSpaceOnUse" x1="270" y1="400" x2="850" y2="760">
       <stop offset="0" stop-color="#FFFFFF"/>
       <stop offset="1" stop-color="#FFE8DC"/>
     </linearGradient>
-    <filter id="softGlow" x="-40%" y="-40%" width="180%" height="180%">
-      <feGaussianBlur stdDeviation="30"/>
-    </filter>
   </defs>
 
-  <g transform="translate(512 512) scale(0.9) translate(-512 -500)">
-  <circle cx="512" cy="500" r="330" fill="none" stroke="#FF6B35" stroke-opacity="0.34" stroke-width="74" filter="url(#softGlow)"/>
-  <circle cx="512" cy="500" r="330" fill="none" stroke="url(#ring)" stroke-width="54"/>
+  <g transform="translate(512 512) scale(0.90) translate(-512 -500)">
+    <circle cx="512" cy="500" r="330" fill="none" stroke="#FF6B35" stroke-opacity="0.34" stroke-width="74"/>
+    <circle cx="512" cy="500" r="330" fill="none" stroke="url(#ring)" stroke-width="54"/>
 
-  <!-- Ground line -->
-  <path d="M252 700 L806 700" fill="none" stroke="#FFFFFF" stroke-opacity="0.24" stroke-width="20" stroke-linecap="round"/>
+    <path d="M196 758 H892" fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="20" stroke-linecap="round"/>
 
-  <!-- Minimal push-up figure in the top/plank position -->
-  <g fill="none" stroke="url(#figure)" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M370 524 L596 464" stroke-width="78"/>
-    <path d="M596 464 L778 622" stroke-width="70"/>
-    <path d="M470 502 L470 690" stroke-width="58"/>
-    <path d="M470 690 L502 690" stroke-width="42"/>
-    <path d="M778 622 L812 690" stroke-width="46"/>
-  </g>
-  <circle cx="322" cy="520" r="48" fill="url(#figure)"/>
+    <g fill="none" stroke="url(#figure)" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="314" cy="470" r="72" stroke-width="48"/>
+      <path d="M354 516 C378 532 390 552 408 582" stroke-width="44"/>
+      <path d="M408 582 C502 572 608 590 692 638 C728 658 750 680 758 714" stroke-width="82"/>
+      <path d="M398 590 C398 642 404 692 394 752" stroke-width="54"/>
+      <path d="M394 752 C414 758 436 758 454 752" stroke-width="42"/>
+      <path d="M432 604 C446 652 450 698 438 754" stroke-width="34" stroke-opacity="0.62"/>
+      <path d="M758 714 C812 716 858 738 910 758" stroke-width="68"/>
+      <path d="M910 758 C930 758 944 754 960 746" stroke-width="38"/>
+    </g>
 
-  <!-- Small motion accents above the back -->
-  <g fill="none" stroke="#FFB877" stroke-linecap="round">
-    <path d="M584 362 L636 330" stroke-width="18" stroke-opacity="0.78"/>
-    <path d="M632 398 L696 378" stroke-width="16" stroke-opacity="0.48"/>
-  </g>
+    <g fill="none" stroke="#FFB877" stroke-linecap="round">
+      <path d="M249 458 L228 468 L248 478" stroke-width="12"/>
+      <circle cx="296" cy="448" r="7" fill="#FFB877" stroke="none"/>
+      <path d="M536 406 C570 392 602 384 634 384" stroke-width="16" stroke-opacity="0.62"/>
+      <path d="M584 448 C618 438 650 436 680 440" stroke-width="12" stroke-opacity="0.38"/>
+    </g>
   </g>
 </svg>
