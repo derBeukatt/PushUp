@@ -5,6 +5,7 @@ import '../../../app/theme/theme_mode_provider.dart';
 import '../../../data/repositories/workout_repository_provider.dart';
 import '../../workout/domain/rep_counting_mode.dart';
 import '../../workout/domain/rep_detector.dart';
+import '../../workout/domain/voice_language.dart';
 import '../../workout/domain/workout_rest_behavior.dart';
 
 /// Preference keys stored in Drift `app_settings`.
@@ -15,9 +16,15 @@ abstract final class PrefKeys {
   static const workoutRestBehavior = 'workout_rest_behavior';
   static const restSeconds = 'rest_seconds';
   static const haptics = 'haptics_enabled';
+  static const voiceLanguage = 'voice_language';
+  static const voicePreferOnDevice = 'voice_prefer_on_device';
+  static const voiceIntroSeen = 'voice_intro_seen';
 
   static const defaultRestSeconds = 60;
   static const defaultHaptics = true;
+  static const defaultVoiceLanguage = VoiceLanguage.automatic;
+  static const defaultVoicePreferOnDevice = true;
+  static const defaultVoiceIntroSeen = false;
 }
 
 /// Loads persisted preferences once and applies them to the in-memory
@@ -60,6 +67,27 @@ final settingsBootstrapProvider = FutureProvider<void>((ref) async {
   if (haptics != null) {
     ref.read(hapticsEnabledProvider.notifier).set(haptics == 'true');
   }
+
+  final voiceLanguage = await repo.getSetting(PrefKeys.voiceLanguage);
+  if (voiceLanguage != null) {
+    ref
+        .read(savedVoiceLanguageProvider.notifier)
+        .set(parseVoiceLanguage(voiceLanguage));
+  }
+
+  final voiceOnDevice = await repo.getSetting(PrefKeys.voicePreferOnDevice);
+  if (voiceOnDevice != null) {
+    ref
+        .read(voicePreferOnDeviceProvider.notifier)
+        .set(voiceOnDevice == 'true');
+  }
+
+  final voiceIntroSeen = await repo.getSetting(PrefKeys.voiceIntroSeen);
+  if (voiceIntroSeen != null) {
+    ref
+        .read(voiceIntroSeenProvider.notifier)
+        .set(voiceIntroSeen == 'true');
+  }
 });
 
 /// Persisted sensitivity selection. Applied to new sessions.
@@ -95,6 +123,23 @@ final hapticsEnabledProvider = NotifierProvider<SavedValueNotifier<bool>, bool>(
   () => SavedValueNotifier<bool>(PrefKeys.defaultHaptics),
 );
 
+/// Persisted spoken-number language for voice counting.
+final savedVoiceLanguageProvider =
+    NotifierProvider<SavedValueNotifier<VoiceLanguage>, VoiceLanguage>(
+      () => SavedValueNotifier<VoiceLanguage>(PrefKeys.defaultVoiceLanguage),
+    );
+
+/// Whether voice counting should prefer on-device speech recognition.
+final voicePreferOnDeviceProvider =
+    NotifierProvider<SavedValueNotifier<bool>, bool>(
+      () => SavedValueNotifier<bool>(PrefKeys.defaultVoicePreferOnDevice),
+    );
+
+/// Whether the first-use voice privacy intro has been shown.
+final voiceIntroSeenProvider = NotifierProvider<SavedValueNotifier<bool>, bool>(
+  () => SavedValueNotifier<bool>(PrefKeys.defaultVoiceIntroSeen),
+);
+
 class SavedValueNotifier<T> extends Notifier<T> {
   SavedValueNotifier(this._initial);
   final T _initial;
@@ -116,6 +161,13 @@ RepCountingMode parseRepCountingMode(String value) {
   return RepCountingMode.values.firstWhere(
     (m) => m.name == value,
     orElse: () => RepCountingMode.auto,
+  );
+}
+
+VoiceLanguage parseVoiceLanguage(String value) {
+  return VoiceLanguage.values.firstWhere(
+    (l) => l.name == value,
+    orElse: () => VoiceLanguage.automatic,
   );
 }
 

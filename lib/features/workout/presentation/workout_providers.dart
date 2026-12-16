@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:camera/camera.dart';
 import 'package:flutter/services.dart';
@@ -16,11 +17,17 @@ import '../domain/face_presence_stabilizer.dart';
 import '../domain/rep_counting_mode.dart';
 import '../domain/rep_detector.dart';
 import '../domain/rest_timer.dart';
+import '../domain/spoken_number_parser.dart';
+import '../domain/voice_language.dart';
+import '../domain/voice_rep_counter.dart';
+import '../domain/voice_session_state.dart';
 import '../domain/workout_rest_behavior.dart';
 import '../domain/workout_timer.dart';
 import '../data/camera_service.dart';
 import '../data/face_detector_service.dart';
 import '../data/face_detector_service_mediapipe.dart';
+import '../data/speech_recognition_service.dart';
+import 'voice_providers.dart';
 
 /// The camera abstraction used by the workout screen.
 final cameraServiceProvider = Provider<CameraService>((ref) {
@@ -75,6 +82,10 @@ class RestTimerNotifier extends StateNotifier<RestTimerStateData> {
     final timer = _freshTimer()..start(DateTime.now());
     state = RestTimerStateData(timer: timer);
 
+    // Voice counting always pauses the microphone during rest, regardless of
+    // the workout-timer behavior.
+    _ref.read(repDetectorProvider.notifier).setResting(true);
+
     final behavior = _ref.read(savedWorkoutRestBehaviorProvider);
     if (behavior == WorkoutRestBehavior.pause) {
       // Re-applying the pause on every start makes repeated presses restart
@@ -93,6 +104,7 @@ class RestTimerNotifier extends StateNotifier<RestTimerStateData> {
     _tickTimer?.cancel();
     _tickTimer = null;
     state = RestTimerStateData(timer: _freshTimer());
+    _ref.read(repDetectorProvider.notifier).setResting(false);
     _resumeWorkoutAfterRest();
   }
 
@@ -131,6 +143,7 @@ class RestTimerNotifier extends StateNotifier<RestTimerStateData> {
         lastTick: now,
         expired: true,
       );
+      _ref.read(repDetectorProvider.notifier).setResting(false);
       _resumeWorkoutAfterRest();
       if (_ref.read(hapticsEnabledProvider)) {
         unawaited(HapticFeedback.mediumImpact());
@@ -199,9 +212,36 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
   double? _lastFaceMetric;
   bool _pausedWorkoutForRest = false;
 
+  // Voice counting pipeline.
+  SpeechRecognitionService? _speechService;
+  SpokenNumberParser? _voiceParser;
+  VoiceRepCounter? _voiceCounter;
+  Timer? _voiceRestartTimer;
+  Timer? _voicePulseTimer;
+  String? _voiceLocaleId;
+  bool _voicePreferOnDevice = true;
+  bool _voiceStarting = false;
+  bool _resting = false;
+  int _voiceGeneration = 0;
+  int _voiceRestartAttempt = 0;
+
+  static const _voiceRestartBase = Duration(milliseconds: 400);
+  static const _voiceRestartMax = Duration(seconds: 5);
+  static const _voicePulseDuration = Duration(milliseconds: 700);
+
   @override
   RepDetectorState build() {
     ref.onDispose(() {
+      _voiceGeneration++;
+      _voiceRestartTimer?.cancel();
+      _voiceRestartTimer = null;
+      _voicePulseTimer?.cancel();
+      _voicePulseTimer = null;
+      final speechService = _speechService;
+      _speechService = null;
+      if (speechService != null) {
+        unawaited(speechService.cancel());
+      }
       _frameSubscription?.cancel();
       _frameSubscription = null;
       _accelerometerSubscription?.cancel();
@@ -227,10 +267,11 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
       ),
       status: DetectorStatus.calibrating,
       countingMode: countingMode,
+      voice: VoiceSessionState.idle(),
     );
   }
 
-  /// Start the camera and detection pipeline for a new session.
+  /// Start the counting pipeline for a new session.
   Future<void> startSession() async {
     await _stopDetection();
     if (!ref.mounted) return;
@@ -240,30 +281,105 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
       sensitivity: ref.read(workoutSensitivityProvider),
     );
 
-    if (countingMode == RepCountingMode.manual) {
-      _facePresence = FacePresenceStabilizer();
-      _facePosition = FacePositionStabilizer();
-      _faceMetricSmoother = FaceMetricSmoother();
-      _deviceTilt = DeviceTiltStabilizer();
-      _lastFaceMetric = null;
-      _pausedWorkoutForRest = false;
-      final startedAt = DateTime.now();
-      state = RepDetectorState(
-        detector: detector,
-        result: RepDetectorResult(
-          repCount: 0,
-          phase: RepPhase.up,
-          status: DetectorStatus.counting,
-        ),
+    switch (countingMode) {
+      case RepCountingMode.manual:
+        _startManualSession(detector);
+      case RepCountingMode.voice:
+        await _startVoiceSession(detector);
+      case RepCountingMode.auto:
+        await _startAutoSession(detector);
+    }
+  }
+
+  void _startManualSession(RepDetector detector) {
+    _resetCameraState();
+    final startedAt = DateTime.now();
+    state = RepDetectorState(
+      detector: detector,
+      result: RepDetectorResult(
+        repCount: 0,
+        phase: RepPhase.up,
         status: DetectorStatus.counting,
-        countingMode: RepCountingMode.manual,
-        isSessionActive: true,
-        sessionStartedAt: startedAt,
-        workoutTimer: WorkoutTimer()..start(startedAt),
+      ),
+      status: DetectorStatus.counting,
+      countingMode: RepCountingMode.manual,
+      isSessionActive: true,
+      sessionStartedAt: startedAt,
+      workoutTimer: WorkoutTimer()..start(startedAt),
+    );
+  }
+
+  Future<void> _startVoiceSession(RepDetector detector) async {
+    _resetCameraState();
+    _voiceRestartAttempt = 0;
+    _resting = false;
+    _pausedWorkoutForRest = false;
+    _voiceCounter = VoiceRepCounter();
+
+    final startedAt = DateTime.now();
+    state = RepDetectorState(
+      detector: detector,
+      result: RepDetectorResult(
+        repCount: 0,
+        phase: RepPhase.up,
+        status: DetectorStatus.counting,
+      ),
+      status: DetectorStatus.counting,
+      countingMode: RepCountingMode.voice,
+      isSessionActive: true,
+      sessionStartedAt: startedAt,
+      workoutTimer: WorkoutTimer()..start(startedAt),
+      voice: const VoiceSessionState(
+        status: VoiceSessionStatus.initializing,
+      ),
+    );
+
+    final generation = ++_voiceGeneration;
+    final language = resolveVoiceLanguage(
+      ref.read(savedVoiceLanguageProvider),
+      PlatformDispatcher.instance.locale.languageCode,
+    );
+    _voiceParser = SpokenNumberParser(language);
+    _voicePreferOnDevice = ref.read(voicePreferOnDeviceProvider);
+
+    final service = ref.read(speechRecognitionServiceProvider);
+    _speechService = service;
+
+    VoiceRecognitionAvailability availability;
+    try {
+      availability = await service.initialize();
+    } catch (_) {
+      availability = VoiceRecognitionAvailability.error;
+    }
+    if (!ref.mounted || generation != _voiceGeneration) return;
+
+    if (availability != VoiceRecognitionAvailability.available) {
+      final permissionDenied =
+          availability == VoiceRecognitionAvailability.permissionDenied;
+      state = state.copyWith(
+        voice: state.voice.copyWith(
+          status: permissionDenied
+              ? VoiceSessionStatus.permissionDenied
+              : VoiceSessionStatus.unavailable,
+          errorMessage: permissionDenied
+              ? 'Microphone permission is required for voice counting. '
+                    'Use +1 to count manually.'
+              : 'Speech recognition is unavailable on this device. '
+                    'Use +1 to count manually.',
+          onDevice: _voicePreferOnDevice,
+        ),
       );
       return;
     }
 
+    await _resolveVoiceLocale(service, language, generation);
+    if (!ref.mounted || generation != _voiceGeneration) return;
+
+    await _startVoiceListening(generation: generation);
+  }
+
+  Future<void> _startAutoSession(RepDetector detector) async {
+    _resetCameraState();
     final cameraService = ref.read(cameraServiceProvider);
     final faceDetector = ref.read(faceDetectorServiceProvider);
 
@@ -390,7 +506,7 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
             baseline: result.baseline,
             lastUpdate: now,
             faceVisible: faceVisible,
-            error: null,
+            clearError: true,
           );
         } catch (error) {
           // Keep the session alive but surface the detection error; otherwise
@@ -406,6 +522,330 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
     );
   }
 
+  void _resetCameraState() {
+    _facePresence = FacePresenceStabilizer();
+    _facePosition = FacePositionStabilizer();
+    _faceMetricSmoother = FaceMetricSmoother();
+    _deviceTilt = DeviceTiltStabilizer();
+    _lastFaceMetric = null;
+    _pausedWorkoutForRest = false;
+  }
+
+  /// Whether the voice pipeline should currently be listening.
+  bool get _shouldListen =>
+      ref.mounted &&
+      state.isSessionActive &&
+      state.countingMode == RepCountingMode.voice &&
+      !state.isPaused &&
+      !_pausedWorkoutForRest &&
+      !_resting;
+
+  Future<void> _resolveVoiceLocale(
+    SpeechRecognitionService service,
+    VoiceLanguage? language,
+    int generation,
+  ) async {
+    String? localeId;
+    String? localeLabel;
+    if (language != null) {
+      try {
+        final locales = await service.availableLocales();
+        localeId = resolveVoiceLocaleId(
+          language,
+          [for (final locale in locales) locale.localeId],
+        );
+        if (localeId != null) {
+          for (final locale in locales) {
+            if (locale.localeId == localeId) {
+              localeLabel = locale.name;
+              break;
+            }
+          }
+        }
+      } catch (_) {
+        // Keep the device default locale.
+      }
+    }
+    if (!ref.mounted || generation != _voiceGeneration) return;
+    _voiceLocaleId = localeId;
+    state = state.copyWith(
+      voice: state.voice.copyWith(
+        localeId: localeId,
+        localeLabel: localeLabel ?? language?.nativeLabel,
+        clearLocale: localeId == null && localeLabel == null,
+      ),
+    );
+  }
+
+  Future<void> _startVoiceListening({int? generation}) async {
+    final currentGeneration = generation ?? _voiceGeneration;
+    final service = _speechService;
+    if (service == null || !ref.mounted) return;
+    if (currentGeneration != _voiceGeneration) return;
+    if (!_shouldListen || _voiceStarting) return;
+
+    _voiceStarting = true;
+    state = state.copyWith(
+      voice: state.voice.copyWith(
+        status: VoiceSessionStatus.listening,
+        onDevice: _voicePreferOnDevice,
+      ),
+    );
+    try {
+      await service.start(
+        localeId: _voiceLocaleId,
+        preferOnDevice: _voicePreferOnDevice,
+        onTranscript: (transcript) =>
+            _onVoiceTranscript(transcript, currentGeneration),
+        onSoundLevel: (level) => _onVoiceSoundLevel(level, currentGeneration),
+        onStatus: (status) => _onVoiceStatus(status, currentGeneration),
+        onError: (error) => _onVoiceError(error, currentGeneration),
+      );
+    } catch (_) {
+      _onVoiceError(VoiceRecognitionError.unknown, currentGeneration);
+    } finally {
+      _voiceStarting = false;
+    }
+  }
+
+  void _onVoiceTranscript(VoiceTranscript transcript, int generation) {
+    if (generation != _voiceGeneration || !ref.mounted) return;
+    if (!_shouldListen) return;
+
+    final parser = _voiceParser;
+    final counter = _voiceCounter;
+    if (parser == null || counter == null) return;
+
+    final text = transcript.text.trim();
+    final number = parser.parseLastNumber(text);
+    final confidence = transcript.confidence;
+    final lowConfidence = confidence != null && confidence < 0.35;
+
+    if (number == null) {
+      state = state.copyWith(
+        voice: state.voice.copyWith(
+          lastTranscript: text,
+          clearLastSpokenNumber: true,
+        ),
+      );
+      return;
+    }
+
+    state = state.copyWith(
+      voice: state.voice.copyWith(
+        lastTranscript: text,
+        lastSpokenNumber: number,
+      ),
+    );
+
+    // Low-confidence recognitions stay visible but never move the count.
+    if (lowConfidence) return;
+
+    final update = counter.accept(spoken: number, now: DateTime.now());
+    state.detector.setCount(update.count);
+    if (!update.accepted) {
+      state = state.copyWith(repCount: update.count);
+      return;
+    }
+
+    _pulseVoiceCounted();
+    state = state.copyWith(
+      repCount: update.count,
+      result: state.result.copyWith(
+        repCount: update.count,
+        repJustCounted: true,
+      ),
+      voice: state.voice.copyWith(clearError: true),
+    );
+  }
+
+  void _onVoiceSoundLevel(double level, int generation) {
+    if (generation != _voiceGeneration || !ref.mounted) return;
+    if (!_shouldListen) return;
+    state = state.copyWith(
+      voice: state.voice.copyWith(
+        soundLevel: level.clamp(0.0, 1.0).toDouble(),
+      ),
+    );
+  }
+
+  void _onVoiceStatus(VoiceRecognitionStatus status, int generation) {
+    if (generation != _voiceGeneration || !ref.mounted) return;
+
+    switch (status) {
+      case VoiceRecognitionStatus.listening:
+        _voiceRestartAttempt = 0;
+        state = state.copyWith(
+          voice: state.voice.copyWith(
+            status: VoiceSessionStatus.listening,
+            onDevice: _voicePreferOnDevice,
+            clearError: true,
+          ),
+        );
+      case VoiceRecognitionStatus.done:
+      case VoiceRecognitionStatus.notListening:
+        if (!_shouldListen) {
+          state = state.copyWith(
+            voice: state.voice.copyWith(
+              status: VoiceSessionStatus.paused,
+              soundLevel: 0,
+            ),
+          );
+          return;
+        }
+        _scheduleVoiceRestart(generation);
+    }
+  }
+
+  void _onVoiceError(VoiceRecognitionError error, int generation) {
+    if (generation != _voiceGeneration || !ref.mounted) return;
+
+    if (error.isPermanent) {
+      _voiceRestartTimer?.cancel();
+      _voiceRestartTimer = null;
+      state = state.copyWith(
+        voice: state.voice.copyWith(
+          status: error == VoiceRecognitionError.permissionDenied
+              ? VoiceSessionStatus.permissionDenied
+              : VoiceSessionStatus.unavailable,
+          errorMessage: _voiceErrorMessage(error),
+          soundLevel: 0,
+        ),
+      );
+      return;
+    }
+    _scheduleVoiceRestart(generation);
+  }
+
+  void _scheduleVoiceRestart(int generation) {
+    if (!ref.mounted || generation != _voiceGeneration) return;
+    if (!_shouldListen) return;
+
+    _voiceRestartTimer?.cancel();
+    final attempt = _voiceRestartAttempt;
+    _voiceRestartAttempt = (attempt + 1).clamp(0, 4);
+    final delay = _voiceRestartBase * (1 << attempt.clamp(0, 4));
+    _voiceRestartTimer = Timer(
+      delay > _voiceRestartMax ? _voiceRestartMax : delay,
+      () {
+        _voiceRestartTimer = null;
+        if (!ref.mounted || generation != _voiceGeneration) return;
+        _startVoiceListening(generation: generation);
+      },
+    );
+    state = state.copyWith(
+      voice: state.voice.copyWith(
+        status: VoiceSessionStatus.restarting,
+        soundLevel: 0,
+      ),
+    );
+  }
+
+  void _pulseVoiceCounted() {
+    _voicePulseTimer?.cancel();
+    _voicePulseTimer = Timer(_voicePulseDuration, () {
+      if (!ref.mounted) return;
+      state = state.copyWith(
+        result: state.result.copyWith(repJustCounted: false),
+      );
+    });
+  }
+
+  void _syncVoiceListening() {
+    if (!ref.mounted || state.countingMode != RepCountingMode.voice) return;
+    if (!state.isSessionActive) return;
+
+    if (_shouldListen) {
+      if (state.voice.isUnavailable) return;
+      if (state.voice.status == VoiceSessionStatus.listening) return;
+      if (_voiceStarting) return;
+      _voiceRestartTimer?.cancel();
+      _voiceRestartTimer = null;
+      _voiceRestartAttempt = 0;
+      _startVoiceListening(generation: _voiceGeneration);
+      return;
+    }
+
+    _voiceRestartTimer?.cancel();
+    _voiceRestartTimer = null;
+    final wasActive =
+        state.voice.isListening ||
+        state.voice.status == VoiceSessionStatus.restarting;
+    if (!wasActive) return;
+
+    // Invalidate pending callbacks before stopping so a late transcript or
+    // status cannot restart the loop while paused.
+    _voiceGeneration++;
+    final service = _speechService;
+    if (service != null) unawaited(service.cancel());
+    state = state.copyWith(
+      voice: state.voice.copyWith(
+        status: VoiceSessionStatus.paused,
+        soundLevel: 0,
+      ),
+    );
+  }
+
+  void _stopVoice() {
+    _voiceGeneration++;
+    _voiceRestartTimer?.cancel();
+    _voiceRestartTimer = null;
+    _voicePulseTimer?.cancel();
+    _voicePulseTimer = null;
+    final service = _speechService;
+    _speechService = null;
+    if (service != null) unawaited(service.cancel());
+    _voiceStarting = false;
+    _voiceRestartAttempt = 0;
+    _voiceLocaleId = null;
+    _voiceParser = null;
+    _voiceCounter = null;
+    _resting = false;
+  }
+
+  static String _voiceErrorMessage(VoiceRecognitionError error) {
+    return switch (error) {
+      VoiceRecognitionError.permissionDenied =>
+        'Microphone permission is required for voice counting. '
+            'Use +1 to count manually.',
+      VoiceRecognitionError.languageNotSupported =>
+        'The selected language is not available for speech recognition.',
+      VoiceRecognitionError.unavailable =>
+        'Speech recognition is unavailable on this device. '
+            'Use +1 to count manually.',
+      VoiceRecognitionError.network =>
+        'Speech recognition needs a network connection right now.',
+      _ => 'Speech recognition stopped. Tap retry or use +1.',
+    };
+  }
+
+  /// Retry voice recognition after a permanent error.
+  Future<void> retryVoice() async {
+    if (!state.isSessionActive || state.countingMode != RepCountingMode.voice) {
+      return;
+    }
+    if (_speechService == null) return;
+
+    _voiceRestartAttempt = 0;
+    _voiceGeneration++;
+    final generation = _voiceGeneration;
+    state = state.copyWith(
+      voice: state.voice.copyWith(
+        status: VoiceSessionStatus.initializing,
+        clearError: true,
+        soundLevel: 0,
+      ),
+    );
+    _startVoiceListening(generation: generation);
+  }
+
+  /// Pause or resume the microphone while the rest timer runs.
+  void setResting(bool resting) {
+    if (_resting == resting) return;
+    _resting = resting;
+    _syncVoiceListening();
+  }
+
   /// Stop detection and release the camera.
   Future<void> stopSession() async {
     await _stopDetection();
@@ -414,6 +854,10 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
       isSessionActive: false,
       status: DetectorStatus.paused,
       faceVisible: false,
+      voice: state.voice.copyWith(
+        status: VoiceSessionStatus.idle,
+        soundLevel: 0,
+      ),
     );
   }
 
@@ -466,6 +910,7 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
   }
 
   Future<void> _stopDetection() async {
+    _stopVoice();
     await _frameSubscription?.cancel();
     _frameSubscription = null;
     await _accelerometerSubscription?.cancel();
@@ -486,6 +931,7 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
   /// Manually adjust the displayed rep count (correction UI).
   void adjustReps(int delta) {
     state.detector.adjustCount(delta);
+    _voiceCounter?.setCount(state.detector.repCount);
     state = state.copyWith(repCount: state.detector.repCount);
   }
 
@@ -496,6 +942,7 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
     _pausedWorkoutForRest = paused;
     _syncWorkoutTimer(DateTime.now());
     state = state.copyWith(workoutTimer: state.workoutTimer);
+    _syncVoiceListening();
   }
 
   void _syncWorkoutTimer(DateTime now) {
@@ -552,12 +999,16 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
 
     _syncWorkoutTimer(now);
     state = state.copyWith(workoutTimer: state.workoutTimer);
+    _syncVoiceListening();
     ref.read(restTimerProvider.notifier).setPaused(paused);
   }
 
   /// Recalibrate the baseline face distance.
   void recalibrate() {
-    if (state.countingMode == RepCountingMode.manual) return;
+    if (state.countingMode == RepCountingMode.manual ||
+        state.countingMode == RepCountingMode.voice) {
+      return;
+    }
     _facePosition.reset();
     _faceMetricSmoother.reset();
     _deviceTilt.resetBaseline();
@@ -587,8 +1038,10 @@ class RepDetectorState {
     this.error,
     this.faceVisible = false,
     this.countingMode = RepCountingMode.auto,
+    VoiceSessionState? voice,
     WorkoutTimer? workoutTimer,
-  }) : workoutTimer = workoutTimer ?? WorkoutTimer();
+  }) : workoutTimer = workoutTimer ?? WorkoutTimer(),
+       voice = voice ?? VoiceSessionState.idle();
 
   final RepDetector detector;
   final DetectorStatus status;
@@ -607,6 +1060,9 @@ class RepDetectorState {
 
   /// Whether this session counts reps via camera detection or manually.
   final RepCountingMode countingMode;
+
+  /// Voice-counting pipeline state. Idle outside voice mode.
+  final VoiceSessionState voice;
 
   /// Last processed detection result (kept for the overlay progress).
   final RepDetectorResult result;
@@ -628,7 +1084,9 @@ class RepDetectorState {
     RepDetectorResult? result,
     bool? faceVisible,
     RepCountingMode? countingMode,
+    VoiceSessionState? voice,
     WorkoutTimer? workoutTimer,
+    bool clearError = false,
   }) {
     return RepDetectorState(
       detector: detector ?? this.detector,
@@ -640,10 +1098,11 @@ class RepDetectorState {
       isPaused: isPaused ?? this.isPaused,
       sessionStartedAt: sessionStartedAt ?? this.sessionStartedAt,
       lastUpdate: lastUpdate ?? this.lastUpdate,
-      error: error ?? this.error,
+      error: clearError ? null : (error ?? this.error),
       result: result ?? this.result,
       faceVisible: faceVisible ?? this.faceVisible,
       countingMode: countingMode ?? this.countingMode,
+      voice: voice ?? this.voice,
       workoutTimer: workoutTimer ?? this.workoutTimer,
     );
   }

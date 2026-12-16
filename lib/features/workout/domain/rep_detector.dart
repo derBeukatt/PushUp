@@ -119,6 +119,27 @@ class RepDetectorResult {
 
   /// Raw face metric for the processed frame (null when no face).
   final double? faceMetric;
+
+  /// Copy with a few fields replaced (used for the voice rep pulse).
+  RepDetectorResult copyWith({
+    int? repCount,
+    RepPhase? phase,
+    DetectorStatus? status,
+    double? baseline,
+    double? progressTowardDown,
+    bool? repJustCounted,
+    double? faceMetric,
+  }) {
+    return RepDetectorResult(
+      repCount: repCount ?? this.repCount,
+      phase: phase ?? this.phase,
+      status: status ?? this.status,
+      baseline: baseline ?? this.baseline,
+      progressTowardDown: progressTowardDown ?? this.progressTowardDown,
+      repJustCounted: repJustCounted ?? this.repJustCounted,
+      faceMetric: faceMetric ?? this.faceMetric,
+    );
+  }
 }
 
 /// Pure, deterministic push-up repetition detector.
@@ -191,6 +212,12 @@ class RepDetector {
   /// Clamped to [0, 10000].
   void adjustCount(int delta) {
     _repCount = (_repCount + delta).clamp(0, 10000);
+  }
+
+  /// Set the rep count directly (used by voice counting, which speaks an
+  /// absolute number instead of incrementing). Clamped to [0, 10000].
+  void setCount(int value) {
+    _repCount = value.clamp(0, 10000);
   }
 
   /// Process one camera frame and return the resulting detector state.
