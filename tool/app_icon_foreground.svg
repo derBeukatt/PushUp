@@ -20,12 +20,12 @@
     <g fill="none" stroke="url(#figure)" stroke-linecap="round" stroke-linejoin="round">
       <circle cx="314" cy="470" r="72" stroke-width="48"/>
       <path d="M354 516 C378 532 390 552 408 582" stroke-width="44"/>
-      <path d="M408 582 C502 572 608 590 692 638 C728 658 750 680 758 714" stroke-width="82"/>
+
+      <path d="M408 582 C502 572 608 590 692 638 C728 658 750 680 758 714 C820 716 878 744 934 752 C948 754 956 750 960 744" stroke-width="82"/>
+
       <path d="M398 590 C398 642 404 692 394 752" stroke-width="54"/>
       <path d="M394 752 C414 758 436 758 454 752" stroke-width="42"/>
       <path d="M432 604 C446 652 450 698 438 754" stroke-width="34" stroke-opacity="0.62"/>
-      <path d="M758 714 C812 716 858 738 910 758" stroke-width="68"/>
-      <path d="M910 758 C930 758 944 754 960 746" stroke-width="38"/>
     </g>
 
     <g fill="none" stroke="#FFB877" stroke-linecap="round">

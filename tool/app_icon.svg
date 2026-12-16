@@ -34,8 +34,8 @@
     <circle cx="314" cy="470" r="72" stroke-width="48"/>
     <path d="M354 516 C378 532 390 552 408 582" stroke-width="44"/>
 
-    <!-- shoulder, back, and hips -->
-    <path d="M408 582 C502 572 608 590 692 638 C728 658 750 680 758 714" stroke-width="82"/>
+    <!-- one continuous shoulder, back, hip, and leg curve -->
+    <path d="M408 582 C502 572 608 590 692 638 C728 658 750 680 758 714 C820 716 878 744 934 752 C948 754 956 750 960 744" stroke-width="82"/>
 
     <!-- supporting arm -->
     <path d="M398 590 C398 642 404 692 394 752" stroke-width="54"/>
@@ -43,19 +43,15 @@
 
     <!-- far arm, visible in depth -->
     <path d="M432 604 C446 652 450 698 438 754" stroke-width="34" stroke-opacity="0.62"/>
-
-    <!-- legs extending from the hips -->
-    <path d="M758 714 C812 716 858 738 910 758" stroke-width="68"/>
-    <path d="M910 758 C930 758 944 754 960 746" stroke-width="38"/>
   </g>
 
-  <!-- subtle face/pose details: nose, eye, and floor hands -->
+  <!-- restrained face details -->
   <g fill="none" stroke="#FFB877" stroke-linecap="round">
     <path d="M249 458 L228 468 L248 478" stroke-width="12"/>
     <circle cx="296" cy="448" r="7" fill="#FFB877" stroke="none"/>
   </g>
 
-  <!-- restrained effort accents, not a motion/stick figure -->
+  <!-- restrained effort accents -->
   <g fill="none" stroke="#FFB877" stroke-linecap="round">
     <path d="M536 406 C570 392 602 384 634 384" stroke-width="16" stroke-opacity="0.62"/>
     <path d="M584 448 C618 438 650 436 680 440" stroke-width="12" stroke-opacity="0.38"/>
