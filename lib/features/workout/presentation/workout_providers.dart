@@ -625,36 +625,16 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
     if (service == null || generation != _voiceGeneration) return;
 
     final timing = timingForNextRep(acceptedCount);
+
+    // Retune only the post-speech pause. Keeping one 45-second listen session
+    // avoids the forced-restart gaps while partial results can still count
+    // each utterance in roughly 400–840 ms.
     unawaited(
       service.updateTiming(
         pauseFor: timing.pauseFor,
         listenFor: timing.listenFor,
       ),
     );
-
-    final previousDigits = (previousCount + 1).toString().length;
-    final nextDigits = (acceptedCount + 1).toString().length;
-
-    // listenFor cannot be changed on an already-running recognizer. Restart
-    // once at a digit boundary (9→10, 99→100) so the longer phrase window is
-    // installed before the next utterance. The monotonic counter prevents
-    // duplicate recognition during the short handoff.
-    if (previousDigits != nextDigits) {
-      unawaited(_restartForAdaptiveTiming(generation));
-    }
-  }
-
-  Future<void> _restartForAdaptiveTiming(int generation) async {
-    if (generation != _voiceGeneration || !ref.mounted) return;
-    final service = _speechService;
-    if (service == null) return;
-
-    _voiceRestartTimer?.cancel();
-    await service.cancel();
-    _voiceStarting = false;
-    await Future<void>.delayed(const Duration(milliseconds: 40));
-    if (generation != _voiceGeneration || !ref.mounted) return;
-    await _startVoiceListening(generation: generation);
   }
 
   void _onVoiceTranscript(VoiceTranscript transcript, int generation) {
@@ -668,7 +648,9 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
     final text = transcript.text.trim();
     final number = parser.parseLastNumber(text);
     final confidence = transcript.confidence;
-    final lowConfidence = confidence != null && confidence < 0.35;
+    // Reject clearly weak hypotheses, while allowing conservative partial
+    // confidence ratings to update the count promptly.
+    final lowConfidence = confidence != null && confidence < 0.25;
 
     if (text.isNotEmpty) _scheduleVoiceTranscriptClear();
 

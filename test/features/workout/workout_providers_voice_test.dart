@@ -151,17 +151,17 @@ void main() {
     addTearDown(container.dispose);
 
     expect(speech.lastPauseFor, const Duration(milliseconds: 400));
-    expect(speech.lastListenFor, const Duration(milliseconds: 1500));
+    expect(speech.lastListenFor, const Duration(seconds: 45));
 
     speech.emitTranscript(const VoiceTranscript(text: '9', isFinal: true));
     expect(container.read(repDetectorProvider).repCount, 9);
-    expect(speech.lastPauseFor, const Duration(milliseconds: 520));
+    expect(speech.lastPauseFor, const Duration(milliseconds: 620));
 
     speech.emitTranscript(const VoiceTranscript(text: '10', isFinal: true));
     await Future<void>.delayed(const Duration(milliseconds: 60));
     expect(container.read(repDetectorProvider).repCount, 10);
-    expect(speech.lastPauseFor, const Duration(milliseconds: 520));
-    expect(speech.lastListenFor, const Duration(milliseconds: 2200));
+    expect(speech.lastPauseFor, const Duration(milliseconds: 620));
+    expect(speech.lastListenFor, const Duration(seconds: 45));
   });
 
   test('transcripts set the count monotonically', () async {

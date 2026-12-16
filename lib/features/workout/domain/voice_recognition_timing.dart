@@ -27,10 +27,13 @@ VoiceRecognitionTiming timingForNextRep(int currentRepCount) {
   final nextRep = currentRepCount + 1;
   final digits = nextRep <= 0 ? 1 : nextRep.toString().length;
   final pauseFor = Duration(
-    milliseconds: 400 + (digits - 1) * 120,
+    milliseconds: 400 + (digits - 1) * 220,
   );
-  final listenFor = Duration(
-    milliseconds: 1500 + (digits - 1) * 700,
-  );
+
+  // The platform recognizer is unreliable when its maximum listen duration
+  // is shortened to the length of a short utterance. Keep a stable, generous
+  // maximum session and adapt the post-speech silence timeout instead. This
+  // lets 1-digit responses end quickly without cutting off longer numbers.
+  const listenFor = Duration(seconds: 45);
   return VoiceRecognitionTiming(pauseFor: pauseFor, listenFor: listenFor);
 }
