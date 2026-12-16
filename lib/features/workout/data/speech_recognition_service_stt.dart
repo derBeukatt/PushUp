@@ -70,6 +70,8 @@ class SpeechToTextRecognitionService implements SpeechRecognitionService {
   Future<void> start({
     required String? localeId,
     required bool preferOnDevice,
+    Duration? pauseFor,
+    Duration? listenFor,
     required VoiceTranscriptCallback onTranscript,
     required VoiceSoundLevelCallback onSoundLevel,
     required VoiceRecognitionStatusCallback onStatus,
@@ -91,6 +93,8 @@ class SpeechToTextRecognitionService implements SpeechRecognitionService {
     }
 
     final useOnDevice = preferOnDevice && !_onDeviceFallbackUsed;
+    final effectivePauseFor = pauseFor ?? const Duration(milliseconds: 500);
+    final effectiveListenFor = listenFor ?? const Duration(seconds: 3);
     final started = await _tryListen(
       localeId: localeId,
       onDevice: useOnDevice,
@@ -98,6 +102,8 @@ class SpeechToTextRecognitionService implements SpeechRecognitionService {
       onSoundLevel: onSoundLevel,
       onStatus: onStatus,
       onError: onError,
+      pauseFor: effectivePauseFor,
+      listenFor: effectiveListenFor,
     );
     if (started) {
       _listening = true;
@@ -115,6 +121,8 @@ class SpeechToTextRecognitionService implements SpeechRecognitionService {
         onSoundLevel: onSoundLevel,
         onStatus: onStatus,
         onError: onError,
+        pauseFor: effectivePauseFor,
+        listenFor: effectiveListenFor,
       );
       _listening = fallbackStarted;
     }
@@ -127,6 +135,8 @@ class SpeechToTextRecognitionService implements SpeechRecognitionService {
     required VoiceSoundLevelCallback onSoundLevel,
     required VoiceRecognitionStatusCallback onStatus,
     required VoiceRecognitionErrorCallback onError,
+    Duration? pauseFor,
+    Duration? listenFor,
   }) async {
     try {
       await _speech.listen(
@@ -138,8 +148,8 @@ class SpeechToTextRecognitionService implements SpeechRecognitionService {
           cancelOnError: false,
           onDevice: onDevice,
           listenMode: ListenMode.dictation,
-          pauseFor: const Duration(milliseconds: 500),
-          listenFor: const Duration(seconds: 3),
+          pauseFor: pauseFor ?? const Duration(milliseconds: 500),
+          listenFor: listenFor ?? const Duration(seconds: 3),
         ),
       );
       return true;
@@ -152,6 +162,19 @@ class SpeechToTextRecognitionService implements SpeechRecognitionService {
     } catch (_) {
       onError(VoiceRecognitionError.unknown);
       return false;
+    }
+  }
+
+  @override
+  Future<void> updateTiming({
+    required Duration pauseFor,
+    required Duration listenFor,
+  }) async {
+    if (!_listening) return;
+    try {
+      _speech.changePauseFor(pauseFor);
+    } catch (_) {
+      // Best effort; the next listen session will use the full timing pair.
     }
   }
 

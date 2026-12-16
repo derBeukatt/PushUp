@@ -125,13 +125,16 @@ microphone: no camera, face detection, or motion sensors are started.
 
 ## Voice recognition tuning
 
-The speech recognizer is configured to react quickly:
+The speech recognizer adapts to the expected next rep number:
 
-- `pauseFor` is 500 ms, so a number is recognized as soon as speech pauses.
-- `listenFor` is capped at 3 seconds per utterance, so short numbers are
-  processed within about a second.
-- Partial results are enabled, so the UI updates as soon as a number is
-  recognized.
+- 1-digit reps use a 400 ms pause and 1.5-second listen window.
+- 2-digit reps use a 520 ms pause and 2.2-second listen window.
+- 3-digit reps use a 640 ms pause and 2.9-second listen window.
+- Every additional digit adds 120 ms of pause tolerance and 700 ms of listen
+  time, without allowing slow numbers to affect 1-digit counting.
+- The active recognizer is retuned after every accepted rep. At digit boundaries
+  (9→10, 99→100), it restarts once with the longer listen window. Partial
+  results remain enabled, so accepted numbers still update immediately.
 
 If you still have trouble recognizing numbers, try speaking slightly louder
 or closer to the microphone; you can also adjust the device’s microphone

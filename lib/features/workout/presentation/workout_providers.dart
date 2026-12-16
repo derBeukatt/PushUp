@@ -19,6 +19,7 @@ import '../domain/rep_detector.dart';
 import '../domain/rest_timer.dart';
 import '../domain/spoken_number_parser.dart';
 import '../domain/voice_language.dart';
+import '../domain/voice_recognition_timing.dart';
 import '../domain/voice_rep_counter.dart';
 import '../domain/voice_session_state.dart';
 import '../domain/workout_rest_behavior.dart';
@@ -595,10 +596,13 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
         onDevice: _voicePreferOnDevice,
       ),
     );
+    final timing = timingForNextRep(state.repCount);
     try {
       await service.start(
         localeId: _voiceLocaleId,
         preferOnDevice: _voicePreferOnDevice,
+        pauseFor: timing.pauseFor,
+        listenFor: timing.listenFor,
         onTranscript: (transcript) =>
             _onVoiceTranscript(transcript, currentGeneration),
         onSoundLevel: (level) => _onVoiceSoundLevel(level, currentGeneration),
@@ -610,6 +614,47 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
     } finally {
       _voiceStarting = false;
     }
+  }
+
+  void _applyAdaptiveVoiceTiming(
+    int previousCount,
+    int acceptedCount,
+    int generation,
+  ) {
+    final service = _speechService;
+    if (service == null || generation != _voiceGeneration) return;
+
+    final timing = timingForNextRep(acceptedCount);
+    unawaited(
+      service.updateTiming(
+        pauseFor: timing.pauseFor,
+        listenFor: timing.listenFor,
+      ),
+    );
+
+    final previousDigits = (previousCount + 1).toString().length;
+    final nextDigits = (acceptedCount + 1).toString().length;
+
+    // listenFor cannot be changed on an already-running recognizer. Restart
+    // once at a digit boundary (9→10, 99→100) so the longer phrase window is
+    // installed before the next utterance. The monotonic counter prevents
+    // duplicate recognition during the short handoff.
+    if (previousDigits != nextDigits) {
+      unawaited(_restartForAdaptiveTiming(generation));
+    }
+  }
+
+  Future<void> _restartForAdaptiveTiming(int generation) async {
+    if (generation != _voiceGeneration || !ref.mounted) return;
+    final service = _speechService;
+    if (service == null) return;
+
+    _voiceRestartTimer?.cancel();
+    await service.cancel();
+    _voiceStarting = false;
+    await Future<void>.delayed(const Duration(milliseconds: 40));
+    if (generation != _voiceGeneration || !ref.mounted) return;
+    await _startVoiceListening(generation: generation);
   }
 
   void _onVoiceTranscript(VoiceTranscript transcript, int generation) {
@@ -647,6 +692,7 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
     // Low-confidence recognitions stay visible but never move the count.
     if (lowConfidence) return;
 
+    final previousCount = state.repCount;
     final update = counter.accept(spoken: number, now: DateTime.now());
     state.detector.setCount(update.count);
     if (!update.accepted) {
@@ -654,6 +700,7 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
       return;
     }
 
+    _applyAdaptiveVoiceTiming(previousCount, update.count, generation);
     _pulseVoiceCounted();
     state = state.copyWith(
       repCount: update.count,
