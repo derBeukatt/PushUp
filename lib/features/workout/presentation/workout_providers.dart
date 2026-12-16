@@ -623,7 +623,7 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
     final text = transcript.text.trim();
     final number = parser.parseLastNumber(text);
     final confidence = transcript.confidence;
-    final lowConfidence = confidence != null && confidence <= 0.20;
+    final lowConfidence = confidence != null && confidence < 0.35;
 
     if (text.isNotEmpty) _scheduleVoiceTranscriptClear();
 
@@ -644,8 +644,7 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
       ),
     );
 
-    // Partial recognitions can carry conservative confidence. The parser and
-    // monotonic counter guard spoken-number mistakes and duplicate results.
+    // Low-confidence recognitions stay visible but never move the count.
     if (lowConfidence) return;
 
     final update = counter.accept(spoken: number, now: DateTime.now());

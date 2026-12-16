@@ -116,14 +116,15 @@ void main() {
     expect(tester.widget<SwitchListTile>(finder).value, isTrue);
   });
 
-  testWidgets('mode dialog offers auto, voice and manual', (tester) async {
+  testWidgets('mode dialog offers camera, voice and manual', (tester) async {
     await pumpSettings(tester, mode: RepCountingMode.manual);
 
     await tester.tap(find.text('Rep counting mode'));
     await tester.pumpAndSettle();
 
+    expect(find.text('Camera'), findsOneWidget);
     expect(
-      find.text('Automatic camera detection plus manual correction'),
+      find.text('Camera counts reps, with manual correction'),
       findsOneWidget,
     );
     expect(find.text('Count reps out loud — microphone only'), findsOneWidget);

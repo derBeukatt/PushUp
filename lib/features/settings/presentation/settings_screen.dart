@@ -422,14 +422,13 @@ class SettingsScreen extends ConsumerWidget {
   };
 
   static String _modeLabel(RepCountingMode mode) => switch (mode) {
-    RepCountingMode.auto => 'Auto',
+    RepCountingMode.auto => 'Camera',
     RepCountingMode.voice => 'Voice',
     RepCountingMode.manual => 'Manual',
   };
 
   static String _modeDescription(RepCountingMode mode) => switch (mode) {
-    RepCountingMode.auto =>
-      'Automatic camera detection plus manual correction',
+    RepCountingMode.auto => 'Camera counts reps, with manual correction',
     RepCountingMode.voice => 'Count reps out loud — microphone only',
     RepCountingMode.manual =>
       'Manual only — camera and detection are disabled',

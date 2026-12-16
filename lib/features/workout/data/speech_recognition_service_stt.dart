@@ -137,16 +137,9 @@ class SpeechToTextRecognitionService implements SpeechRecognitionService {
           partialResults: true,
           cancelOnError: false,
           onDevice: onDevice,
-          listenMode: ListenMode.confirmation,
-          pauseFor: const Duration(milliseconds: 600),
+          listenMode: ListenMode.dictation,
+          pauseFor: const Duration(seconds: 2),
           listenFor: const Duration(seconds: 45),
-          contextualPhrases: const [
-            'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven',
-            'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen',
-            'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen',
-            'nineteen', 'twenty', 'thirty', 'forty', 'fifty', 'sixty',
-            'seventy', 'eighty', 'ninety', 'hundred', 'thousand',
-          ],
         ),
       );
       return true;
