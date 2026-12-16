@@ -1,14 +1,16 @@
 # PushUp Tracker
 
 A Flutter app that automatically counts push-ups using the front camera and
-on-device face detection, with daily/weekly/monthly goals, streak tracking and a
-vacation/sickness mode that protects streaks.
+on-device face detection, or by listening to rep numbers you say out loud. It
+includes daily/weekly/monthly goals, streak tracking and a vacation/sickness
+mode that protects streaks.
 
 The implementation follows [`Pushup_Tracker_App_v2.md`](Pushup_Tracker_App_v2.md).
+Voice rep counting follows [`Voice_Rep_Counting_Plan.md`](Voice_Rep_Counting_Plan.md).
 
 ## Current status
 
-Milestones 1–6 are complete (MVP).
+Milestones 1–6 of the MVP are complete, and voice rep counting is implemented.
 
 **Milestone 1 — project setup & foundations**
 
@@ -82,6 +84,45 @@ Milestones 1–6 are complete (MVP).
 All acceptance criteria for the MVP are implemented. Device-camera/manual
 verification on a physical device is recommended before release.
 
+## Voice rep counting
+
+Choose **Voice** in Settings → Rep counting mode. Voice mode uses only the
+microphone: no camera, face detection, or motion sensors are started.
+
+- Say the absolute number of completed reps ("twenty three"). The count moves
+  forward monotonically, so cumulative partial results do not double-count and
+  a skipped number self-heals with the next number spoken.
+- Number words are supported in English, German, Spanish, French, Italian,
+  Portuguese and Dutch. Other languages still work when the recognizer returns
+  digits.
+- `+1` / `-1` remain available for corrections, and they stay in sync with the
+  spoken counter.
+- The microphone pauses during rest, when the session is paused, and when the
+  app goes to the background. It restarts automatically on resume.
+- If permission is denied or speech recognition is unavailable, the workout
+  still starts and `+1` keeps working.
+- Voice mode skips the camera countdown and starts directly from the dashboard.
+
+### Privacy
+
+- Audio is never recorded or stored by the app.
+- Transcripts live only in memory and are cleared after a few seconds and when
+  the session ends.
+- On-device recognition is preferred when the language is downloaded. Otherwise
+  the system speech service may use the network.
+- Camera detection remains fully on-device.
+
+### Platform notes
+
+- Android uses the system speech recognizer; the device may beep when listening
+  starts and stops.
+- iOS recognition sessions are restarted automatically after the platform's
+  one-minute limit.
+- The iOS simulator often needs speech voices downloaded before recognition
+  works; test voice counting on a physical device.
+- If a language pack is missing, the app falls back to the device default
+  recognizer and the digits-only parser.
+
 ## Getting started
 
 ```bash
@@ -96,6 +137,21 @@ flutter run
 flutter analyze
 flutter test
 ```
+
+### Voice device checklist
+
+Before releasing voice counting, verify on physical devices:
+
+- Grant and deny microphone permission; revoke it mid-session.
+- Count 1–50 in each supported language.
+- Skip a number and confirm the next spoken number corrects the count.
+- Count quickly and confirm partial results do not double-count.
+- Background/foreground the app, lock the screen, and take an incoming call.
+- Try airplane mode with and without an offline language pack.
+- Start, cancel and let the rest timer expire.
+- Finish a workout and confirm the saved rep count.
+- Confirm no camera or motion-sensor activity in voice mode.
+- Confirm no audio file or transcript is written to storage.
 
 ### Project layout
 

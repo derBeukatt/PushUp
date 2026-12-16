@@ -40,6 +40,12 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Voice counting is optional; devices without a microphone can still use
+         manual or camera counting. -->
+    <uses-feature
+        android:name="android.hardware.microphone"
+        android:required="false" />
+
     <queries>
         <intent>
             <action android:name="android.speech.RecognitionService"/>

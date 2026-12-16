@@ -317,7 +317,9 @@ class SettingsScreen extends ConsumerWidget {
             child: _SettingTile(
               icon: Icons.info_outline_rounded,
               title: 'PushUp Tracker',
-              subtitle: 'Automatic push-up tracking, built locally.',
+              subtitle:
+                  'Camera detection and voice counting, built locally. '
+                  'Audio is never recorded or stored.',
               trailing: _StatusPill(label: 'v1.0.0'),
             ),
           ),

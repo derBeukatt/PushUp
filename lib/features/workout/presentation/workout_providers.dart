@@ -228,6 +228,7 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
 
   static const _voiceRestartBase = Duration(milliseconds: 400);
   static const _voiceRestartMax = Duration(seconds: 5);
+  static const _voiceMaxRestartAttempts = 5;
   static const _voicePulseDuration = Duration(milliseconds: 700);
 
   @override
@@ -726,10 +727,23 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
     if (!ref.mounted || generation != _voiceGeneration) return;
     if (!_shouldListen) return;
 
+    if (_voiceRestartAttempt >= _voiceMaxRestartAttempts) {
+      state = state.copyWith(
+        voice: state.voice.copyWith(
+          status: VoiceSessionStatus.error,
+          errorMessage:
+              'Speech recognition keeps stopping. '
+              'Tap retry or use +1 to count manually.',
+          soundLevel: 0,
+        ),
+      );
+      return;
+    }
+
     _voiceRestartTimer?.cancel();
     final attempt = _voiceRestartAttempt;
-    _voiceRestartAttempt = (attempt + 1).clamp(0, 4);
-    final delay = _voiceRestartBase * (1 << attempt.clamp(0, 4));
+    _voiceRestartAttempt = attempt + 1;
+    final delay = _voiceRestartBase * (1 << attempt);
     _voiceRestartTimer = Timer(
       delay > _voiceRestartMax ? _voiceRestartMax : delay,
       () {
@@ -849,6 +863,8 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
     _voiceRestartAttempt = 0;
     _voiceGeneration++;
     final generation = _voiceGeneration;
+    final service = _speechService;
+    if (service != null) unawaited(service.cancel());
     state = state.copyWith(
       voice: state.voice.copyWith(
         status: VoiceSessionStatus.initializing,

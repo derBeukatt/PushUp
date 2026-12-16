@@ -319,6 +319,35 @@ void main() {
     expect(speech.startCalls, 1);
   });
 
+  test('counts 1 to 50 without double-counting partials', () async {
+    final container = await startVoice();
+    addTearDown(container.dispose);
+
+    for (var rep = 1; rep <= 50; rep++) {
+      speech.emitTranscript(
+        VoiceTranscript(text: '$rep', isFinal: false),
+      );
+      expect(container.read(repDetectorProvider).repCount, rep);
+
+      // The final result for the same utterance must not count again.
+      speech.emitTranscript(VoiceTranscript(text: '$rep', isFinal: true));
+      expect(container.read(repDetectorProvider).repCount, rep);
+    }
+  });
+
+  test('skipped numbers self-heal with the next spoken number', () async {
+    final container = await startVoice();
+    addTearDown(container.dispose);
+
+    speech.emitTranscript(const VoiceTranscript(text: '10', isFinal: true));
+    speech.emitTranscript(const VoiceTranscript(text: '12', isFinal: true));
+    expect(container.read(repDetectorProvider).repCount, 12);
+
+    // Late/duplicate lower numbers do not roll the count back.
+    speech.emitTranscript(const VoiceTranscript(text: '11', isFinal: true));
+    expect(container.read(repDetectorProvider).repCount, 12);
+  });
+
   test('finishAndSave still persists voice reps', () async {
     final container = await startVoice();
     addTearDown(container.dispose);
