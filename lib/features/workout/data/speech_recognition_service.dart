@@ -30,18 +30,10 @@ abstract class SpeechRecognitionService {
   Future<void> start({
     required String? localeId,
     required bool preferOnDevice,
-    Duration? pauseFor,
-    Duration? listenFor,
     required VoiceTranscriptCallback onTranscript,
     required VoiceSoundLevelCallback onSoundLevel,
     required VoiceRecognitionStatusCallback onStatus,
     required VoiceRecognitionErrorCallback onError,
-  });
-
-  /// Retune the active listen session for a newly expected rep number.
-  Future<void> updateTiming({
-    required Duration pauseFor,
-    required Duration listenFor,
   });
 
   /// Stop listening and let the recognizer deliver a final result.
@@ -78,9 +70,6 @@ class FakeSpeechRecognitionService implements SpeechRecognitionService {
   int cancelCalls = 0;
   String? lastLocaleId;
   bool? lastPreferOnDevice;
-  Duration? lastPauseFor;
-  Duration? lastListenFor;
-  int updateTimingCalls = 0;
 
   bool _initialized = false;
   bool _listening = false;
@@ -112,8 +101,6 @@ class FakeSpeechRecognitionService implements SpeechRecognitionService {
   Future<void> start({
     required String? localeId,
     required bool preferOnDevice,
-    Duration? pauseFor,
-    Duration? listenFor,
     required VoiceTranscriptCallback onTranscript,
     required VoiceSoundLevelCallback onSoundLevel,
     required VoiceRecognitionStatusCallback onStatus,
@@ -122,8 +109,6 @@ class FakeSpeechRecognitionService implements SpeechRecognitionService {
     startCalls++;
     lastLocaleId = localeId;
     lastPreferOnDevice = preferOnDevice;
-    lastPauseFor = pauseFor;
-    lastListenFor = listenFor;
     _onTranscript = onTranscript;
     _onSoundLevel = onSoundLevel;
     _onStatus = onStatus;
@@ -132,16 +117,6 @@ class FakeSpeechRecognitionService implements SpeechRecognitionService {
     if (error != null) throw error;
     _listening = true;
     onStatus(VoiceRecognitionStatus.listening);
-  }
-
-  @override
-  Future<void> updateTiming({
-    required Duration pauseFor,
-    required Duration listenFor,
-  }) async {
-    updateTimingCalls++;
-    lastPauseFor = pauseFor;
-    lastListenFor = listenFor;
   }
 
   @override

@@ -146,24 +146,6 @@ void main() {
     expect(container.read(repDetectorProvider).voice.localeId, 'en_US');
   });
 
-  test('recognition timing adapts to the next rep digit count', () async {
-    final container = await startVoice();
-    addTearDown(container.dispose);
-
-    expect(speech.lastPauseFor, const Duration(milliseconds: 400));
-    expect(speech.lastListenFor, const Duration(seconds: 45));
-
-    speech.emitTranscript(const VoiceTranscript(text: '9', isFinal: true));
-    expect(container.read(repDetectorProvider).repCount, 9);
-    expect(speech.lastPauseFor, const Duration(milliseconds: 620));
-
-    speech.emitTranscript(const VoiceTranscript(text: '10', isFinal: true));
-    await Future<void>.delayed(const Duration(milliseconds: 60));
-    expect(container.read(repDetectorProvider).repCount, 10);
-    expect(speech.lastPauseFor, const Duration(milliseconds: 620));
-    expect(speech.lastListenFor, const Duration(seconds: 45));
-  });
-
   test('transcripts set the count monotonically', () async {
     final container = await startVoice();
     addTearDown(container.dispose);

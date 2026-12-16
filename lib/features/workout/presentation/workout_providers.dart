@@ -19,7 +19,6 @@ import '../domain/rep_detector.dart';
 import '../domain/rest_timer.dart';
 import '../domain/spoken_number_parser.dart';
 import '../domain/voice_language.dart';
-import '../domain/voice_recognition_timing.dart';
 import '../domain/voice_rep_counter.dart';
 import '../domain/voice_session_state.dart';
 import '../domain/workout_rest_behavior.dart';
@@ -596,13 +595,10 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
         onDevice: _voicePreferOnDevice,
       ),
     );
-    final timing = timingForNextRep(state.repCount);
     try {
       await service.start(
         localeId: _voiceLocaleId,
         preferOnDevice: _voicePreferOnDevice,
-        pauseFor: timing.pauseFor,
-        listenFor: timing.listenFor,
         onTranscript: (transcript) =>
             _onVoiceTranscript(transcript, currentGeneration),
         onSoundLevel: (level) => _onVoiceSoundLevel(level, currentGeneration),
@@ -616,27 +612,6 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
     }
   }
 
-  void _applyAdaptiveVoiceTiming(
-    int previousCount,
-    int acceptedCount,
-    int generation,
-  ) {
-    final service = _speechService;
-    if (service == null || generation != _voiceGeneration) return;
-
-    final timing = timingForNextRep(acceptedCount);
-
-    // Retune only the post-speech pause. Keeping one 45-second listen session
-    // avoids the forced-restart gaps while partial results can still count
-    // each utterance in roughly 400–840 ms.
-    unawaited(
-      service.updateTiming(
-        pauseFor: timing.pauseFor,
-        listenFor: timing.listenFor,
-      ),
-    );
-  }
-
   void _onVoiceTranscript(VoiceTranscript transcript, int generation) {
     if (generation != _voiceGeneration || !ref.mounted) return;
     if (!_shouldListen) return;
@@ -648,9 +623,7 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
     final text = transcript.text.trim();
     final number = parser.parseLastNumber(text);
     final confidence = transcript.confidence;
-    // Reject clearly weak hypotheses, while allowing conservative partial
-    // confidence ratings to update the count promptly.
-    final lowConfidence = confidence != null && confidence < 0.25;
+    final lowConfidence = confidence != null && confidence <= 0.20;
 
     if (text.isNotEmpty) _scheduleVoiceTranscriptClear();
 
@@ -671,10 +644,10 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
       ),
     );
 
-    // Low-confidence recognitions stay visible but never move the count.
+    // Partial recognitions can carry conservative confidence. The parser and
+    // monotonic counter guard spoken-number mistakes and duplicate results.
     if (lowConfidence) return;
 
-    final previousCount = state.repCount;
     final update = counter.accept(spoken: number, now: DateTime.now());
     state.detector.setCount(update.count);
     if (!update.accepted) {
@@ -682,7 +655,6 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
       return;
     }
 
-    _applyAdaptiveVoiceTiming(previousCount, update.count, generation);
     _pulseVoiceCounted();
     state = state.copyWith(
       repCount: update.count,

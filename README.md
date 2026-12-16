@@ -125,17 +125,15 @@ microphone: no camera, face detection, or motion sensors are started.
 
 ## Voice recognition tuning
 
-The speech recognizer adapts its post-speech silence timeout to the next rep:
+The speech recognizer is tuned for fast, normal-volume counting:
 
-- 1-digit reps use a 400 ms pause timeout.
-- 2-digit reps use a 620 ms pause timeout.
-- 3-digit reps use an 840 ms pause timeout.
-- Every additional digit adds 220 ms of pause tolerance.
-- The maximum listen session stays at 45 seconds to avoid platform timeouts,
-  which means one-digit results can update in roughly a second while two-digit
-  phrases are allowed a little more speaking time.
-- Partial results remain enabled, so accepted numbers update as soon as the
-  recognizer produces a valid absolute number.
+- Partial results update the rep count while a number is being spoken.
+- A 600 ms pause timeout recognizes short numbers within roughly one second,
+  while still allowing natural pauses before larger two- and three-digit numbers.
+- Number vocabulary is supplied as a recognition hint to reduce substitutions.
+- Recognition stays open for up to 45 seconds to avoid repeated listener churn.
+- A 0.20 confidence threshold accepts normal-volume results while clearly weak
+  hypotheses remain visible but do not change the count.
 
 If you still have trouble recognizing numbers, try speaking slightly louder
 or closer to the microphone; you can also adjust the device’s microphone
