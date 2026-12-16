@@ -52,7 +52,7 @@ jobs:
           zip -r ../unsigned-app.ipa Payload
 
       - name: Upload IPA artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: flutter-unsigned-ios
           path: build/ios/unsigned-app.ipa
