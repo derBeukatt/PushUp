@@ -350,6 +350,17 @@ void main() {
     });
   });
 
+  test('parseLastMatch reports whether the match came from digits', () {
+    final parser = SpokenNumberParser(VoiceLanguage.english);
+    expect(parser.parseLastMatch('23')?.fromDigits, isTrue);
+    expect(parser.parseLastMatch('I did 12 reps')?.fromDigits, isTrue);
+    expect(parser.parseLastMatch('twenty three')?.fromDigits, isFalse);
+    final words = parser.parseLastMatch('one two three');
+    expect(words?.value, 3);
+    expect(words?.fromDigits, isFalse);
+    expect(parser.parseLastMatch('hello'), isNull);
+  });
+
   test('resolveVoiceLanguage maps the device language', () {
     expect(
       resolveVoiceLanguage(VoiceLanguage.automatic, 'de'),

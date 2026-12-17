@@ -199,6 +199,43 @@ void main() {
     expect(state.voice.lastSpokenNumber, 12);
   });
 
+  test('fast merged numbers advance to the last spoken rep', () async {
+    final container = await startVoice();
+    addTearDown(container.dispose);
+
+    speech.emitTranscript(const VoiceTranscript(text: '2', isFinal: false));
+    expect(container.read(repDetectorProvider).repCount, 2);
+
+    speech.emitTranscript(const VoiceTranscript(text: '23', isFinal: false));
+    var state = container.read(repDetectorProvider);
+    expect(state.repCount, 3);
+    expect(state.voice.lastSpokenNumber, 3);
+
+    speech.emitTranscript(const VoiceTranscript(text: '234', isFinal: false));
+    expect(container.read(repDetectorProvider).repCount, 4);
+
+    // The final result for the same utterance must not count again.
+    speech.emitTranscript(const VoiceTranscript(text: '234', isFinal: true));
+    state = container.read(repDetectorProvider);
+    expect(state.repCount, 4);
+    expect(state.voice.lastSpokenNumber, 4);
+  });
+
+  test('fast digits at session start unpack into sequential reps', () async {
+    final container = await startVoice();
+    addTearDown(container.dispose);
+
+    speech.emitTranscript(const VoiceTranscript(text: '12', isFinal: false));
+    expect(container.read(repDetectorProvider).repCount, 2);
+    expect(
+      container.read(repDetectorProvider).voice.lastSpokenNumber,
+      2,
+    );
+
+    speech.emitTranscript(const VoiceTranscript(text: '123', isFinal: false));
+    expect(container.read(repDetectorProvider).repCount, 3);
+  });
+
   test('pause cancels the service and resume starts it again', () async {
     final container = await startVoice();
     addTearDown(container.dispose);

@@ -1,6 +1,22 @@
 import 'voice_language.dart';
 import 'voice_number_lexicons.dart';
 
+/// One number recognized from a transcript.
+class SpokenNumberMatch {
+  const SpokenNumberMatch({required this.value, required this.fromDigits});
+
+  /// The numeric value.
+  final int value;
+
+  /// Whether the match started with a digit token (for example `23`) rather
+  /// than a number word (for example `twenty`).
+  final bool fromDigits;
+
+  @override
+  String toString() =>
+      'SpokenNumberMatch(value: $value, fromDigits: $fromDigits)';
+}
+
 /// Parses the last spoken number from a speech-recognition transcript.
 ///
 /// The parser is pure, synchronous, and free of Flutter/platform imports. It
@@ -35,29 +51,43 @@ class SpokenNumberParser {
   late final List<String> _connectors;
 
   /// Returns the last number in [transcript], or `null` when none is found.
-  int? parseLastNumber(String transcript) {
-    final numbers = parseAll(transcript);
-    return numbers.isEmpty ? null : numbers.last;
+  int? parseLastNumber(String transcript) => parseLastMatch(transcript)?.value;
+
+  /// Returns the last number match in [transcript], including whether it was
+  /// produced by a digit token, or `null` when no number is found.
+  SpokenNumberMatch? parseLastMatch(String transcript) {
+    final matches = parseAllMatches(transcript);
+    return matches.isEmpty ? null : matches.last;
   }
 
   /// Returns every number in [transcript], in spoken order.
   ///
   /// "one two three" yields `[1, 2, 3]` rather than `123` because separate
   /// numbers are not combined into a single value.
-  List<int> parseAll(String transcript) {
+  List<int> parseAll(String transcript) => [
+    for (final match in parseAllMatches(transcript)) match.value,
+  ];
+
+  /// Returns every number match in [transcript], in spoken order.
+  List<SpokenNumberMatch> parseAllMatches(String transcript) {
     final tokens = _normalize(transcript);
-    final numbers = <int>[];
+    final matches = <SpokenNumberMatch>[];
     var index = 0;
     while (index < tokens.length) {
       final match = _parseNumberAt(tokens, index);
       if (match != null) {
-        numbers.add(match.value);
+        matches.add(
+          SpokenNumberMatch(
+            value: match.value,
+            fromDigits: int.tryParse(tokens[index]) != null,
+          ),
+        );
         index = match.end;
       } else {
         index++;
       }
     }
-    return numbers;
+    return matches;
   }
 
   _NumberMatch? _parseNumberAt(

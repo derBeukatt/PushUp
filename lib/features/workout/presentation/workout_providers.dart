@@ -621,7 +621,8 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
     if (parser == null || counter == null) return;
 
     final text = transcript.text.trim();
-    final number = parser.parseLastNumber(text);
+    final match = parser.parseLastMatch(text);
+    final number = match?.value;
     final confidence = transcript.confidence;
     final lowConfidence = confidence != null && confidence < 0.35;
 
@@ -647,10 +648,18 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
     // Low-confidence recognitions stay visible but never move the count.
     if (lowConfidence) return;
 
-    final update = counter.accept(spoken: number, now: DateTime.now());
+    final update = counter.accept(
+      spoken: number,
+      now: DateTime.now(),
+      fromDigits: match?.fromDigits ?? false,
+    );
     state.detector.setCount(update.count);
+    final resolvedNumber = update.effectiveSpoken;
     if (!update.accepted) {
-      state = state.copyWith(repCount: update.count);
+      state = state.copyWith(
+        repCount: update.count,
+        voice: state.voice.copyWith(lastSpokenNumber: resolvedNumber),
+      );
       return;
     }
 
@@ -661,7 +670,10 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
         repCount: update.count,
         repJustCounted: true,
       ),
-      voice: state.voice.copyWith(clearError: true),
+      voice: state.voice.copyWith(
+        lastSpokenNumber: resolvedNumber,
+        clearError: true,
+      ),
     );
   }
 

@@ -92,6 +92,10 @@ microphone: no camera, face detection, or motion sensors are started.
 - Say the absolute number of completed reps ("twenty three"). The count moves
   forward monotonically, so cumulative partial results do not double-count and
   a skipped number self-heals with the next number spoken.
+- Fast counting stays accurate: if the recognizer concatenates consecutive rep
+  numbers into one token (`"2"` then `"3"` becomes `23`), the count advances to
+  the last spoken rep (`3`). Implausible jumps are ignored instead of locking
+  the counter far ahead of the real count.
 - Number words are supported in English, German, Spanish, French, Italian,
   Portuguese and Dutch. Other languages still work when the recognizer returns
   digits.
