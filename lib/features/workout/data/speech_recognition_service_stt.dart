@@ -137,11 +137,14 @@ class SpeechToTextRecognitionService implements SpeechRecognitionService {
           partialResults: true,
           cancelOnError: false,
           onDevice: onDevice,
-          listenMode: ListenMode.confirmation,
-          // Keep the post-speech silence short enough to register rapid reps,
-          // while still letting multi-word numbers such as "twenty three"
-          // finish naturally.
-          pauseFor: const Duration(milliseconds: 600),
+          listenMode: ListenMode.dictation,
+          // The plugin measures pauseFor from the start of listening until
+          // the first result as well as between results. A short window stops
+          // the microphone before an isolated digit such as "one" can be
+          // recognized, which forces users to repeat the number. Partial
+          // results still update the count immediately, so waiting longer for
+          // the first result does not slow down rapid counting.
+          pauseFor: const Duration(seconds: 2),
           listenFor: const Duration(seconds: 45),
         ),
       );

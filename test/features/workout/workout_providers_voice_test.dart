@@ -384,6 +384,20 @@ void main() {
     expect(speech.startCalls, 1);
   });
 
+  test('a single spoken digit is counted on the first utterance', () async {
+    final container = await startVoice();
+    addTearDown(container.dispose);
+
+    speech.emitTranscript(const VoiceTranscript(text: 'one', isFinal: true));
+    expect(container.read(repDetectorProvider).repCount, 1);
+
+    // Repeating the same digit within one utterance still counts once.
+    speech.emitTranscript(
+      const VoiceTranscript(text: 'one one one', isFinal: true),
+    );
+    expect(container.read(repDetectorProvider).repCount, 1);
+  });
+
   test('counts 1 to 50 without double-counting partials', () async {
     final container = await startVoice();
     addTearDown(container.dispose);
