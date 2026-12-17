@@ -68,6 +68,9 @@ abstract interface class HealthService {
   /// Opens the platform health settings/permission screen where possible.
   Future<void> openSystemSettings();
 
+  /// Android: opens the store listing to install or update Health Connect.
+  Future<void> installHealthConnect();
+
   /// Writes a completed workout back to the platform. Returns false when the
   /// platform refuses or the write fails.
   Future<bool> writeWorkout({

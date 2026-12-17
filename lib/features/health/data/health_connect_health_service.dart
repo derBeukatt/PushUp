@@ -106,6 +106,15 @@ class HealthConnectHealthService extends HealthPluginServiceBase {
   }
 
   @override
+  Future<void> installHealthConnect() async {
+    try {
+      await health.installHealthConnect();
+    } catch (_) {
+      // Best effort; the user can install from the store manually.
+    }
+  }
+
+  @override
   Uri get settingsUri =>
       Uri.parse('market://details?id=com.google.android.apps.healthdata');
 

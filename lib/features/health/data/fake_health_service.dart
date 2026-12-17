@@ -37,6 +37,7 @@ class FakeHealthService implements HealthService {
   int readCallCount = 0;
   int latestCallCount = 0;
   int openSettingsCallCount = 0;
+  int installCallCount = 0;
   int writeCallCount = 0;
 
   DateTime? lastReadStart;
@@ -96,6 +97,11 @@ class FakeHealthService implements HealthService {
   @override
   Future<void> openSystemSettings() async {
     openSettingsCallCount++;
+  }
+
+  @override
+  Future<void> installHealthConnect() async {
+    installCallCount++;
   }
 
   @override

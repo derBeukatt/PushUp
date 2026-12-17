@@ -52,6 +52,9 @@ class UnavailableHealthService implements HealthService {
   Future<void> openSystemSettings() async {}
 
   @override
+  Future<void> installHealthConnect() async {}
+
+  @override
   Future<bool> writeWorkout({
     required DateTime start,
     required DateTime end,

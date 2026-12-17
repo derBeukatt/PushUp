@@ -19,12 +19,21 @@ abstract final class PrefKeys {
   static const voiceLanguage = 'voice_language';
   static const voicePreferOnDevice = 'voice_prefer_on_device';
   static const voiceIntroSeen = 'voice_intro_seen';
+  static const healthEnabled = 'health_enabled';
+  static const healthReadHeartRate = 'health_read_heart_rate';
+  static const healthWriteWorkouts = 'health_write_workouts';
+  static const healthBackfillDays = 'health_backfill_days';
+  static const healthLastSyncAt = 'health_last_sync_at';
 
   static const defaultRestSeconds = 60;
   static const defaultHaptics = true;
   static const defaultVoiceLanguage = VoiceLanguage.automatic;
   static const defaultVoicePreferOnDevice = true;
   static const defaultVoiceIntroSeen = false;
+  static const defaultHealthEnabled = false;
+  static const defaultHealthReadHeartRate = true;
+  static const defaultHealthWriteWorkouts = false;
+  static const defaultHealthBackfillDays = 30;
 }
 
 /// Loads persisted preferences once and applies them to the in-memory
@@ -77,16 +86,50 @@ final settingsBootstrapProvider = FutureProvider<void>((ref) async {
 
   final voiceOnDevice = await repo.getSetting(PrefKeys.voicePreferOnDevice);
   if (voiceOnDevice != null) {
-    ref
-        .read(voicePreferOnDeviceProvider.notifier)
-        .set(voiceOnDevice == 'true');
+    ref.read(voicePreferOnDeviceProvider.notifier).set(voiceOnDevice == 'true');
   }
 
   final voiceIntroSeen = await repo.getSetting(PrefKeys.voiceIntroSeen);
   if (voiceIntroSeen != null) {
+    ref.read(voiceIntroSeenProvider.notifier).set(voiceIntroSeen == 'true');
+  }
+
+  final healthEnabled = await repo.getSetting(PrefKeys.healthEnabled);
+  if (healthEnabled != null) {
+    ref.read(healthEnabledProvider.notifier).set(healthEnabled == 'true');
+  }
+
+  final healthReadHeartRate = await repo.getSetting(
+    PrefKeys.healthReadHeartRate,
+  );
+  if (healthReadHeartRate != null) {
     ref
-        .read(voiceIntroSeenProvider.notifier)
-        .set(voiceIntroSeen == 'true');
+        .read(healthReadHeartRateProvider.notifier)
+        .set(healthReadHeartRate == 'true');
+  }
+
+  final healthWriteWorkouts = await repo.getSetting(
+    PrefKeys.healthWriteWorkouts,
+  );
+  if (healthWriteWorkouts != null) {
+    ref
+        .read(healthWriteWorkoutsProvider.notifier)
+        .set(healthWriteWorkouts == 'true');
+  }
+
+  final healthBackfillDays = await repo.getSetting(PrefKeys.healthBackfillDays);
+  if (healthBackfillDays != null) {
+    ref
+        .read(healthBackfillDaysProvider.notifier)
+        .set(parseHealthBackfillDays(healthBackfillDays));
+  }
+
+  final healthLastSyncAt = await repo.getSetting(PrefKeys.healthLastSyncAt);
+  if (healthLastSyncAt != null) {
+    final parsed = DateTime.tryParse(healthLastSyncAt);
+    if (parsed != null) {
+      ref.read(healthLastSyncAtProvider.notifier).set(parsed);
+    }
   }
 });
 
@@ -140,6 +183,35 @@ final voiceIntroSeenProvider = NotifierProvider<SavedValueNotifier<bool>, bool>(
   () => SavedValueNotifier<bool>(PrefKeys.defaultVoiceIntroSeen),
 );
 
+/// Whether the user has opted into the health integration.
+final healthEnabledProvider = NotifierProvider<SavedValueNotifier<bool>, bool>(
+  () => SavedValueNotifier<bool>(PrefKeys.defaultHealthEnabled),
+);
+
+/// Whether new workouts should fetch heart rate.
+final healthReadHeartRateProvider =
+    NotifierProvider<SavedValueNotifier<bool>, bool>(
+      () => SavedValueNotifier<bool>(PrefKeys.defaultHealthReadHeartRate),
+    );
+
+/// Whether completed workouts are written back to the health platform.
+final healthWriteWorkoutsProvider =
+    NotifierProvider<SavedValueNotifier<bool>, bool>(
+      () => SavedValueNotifier<bool>(PrefKeys.defaultHealthWriteWorkouts),
+    );
+
+/// How many days of past workouts "Sync past workouts" covers.
+final healthBackfillDaysProvider =
+    NotifierProvider<SavedValueNotifier<int>, int>(
+      () => SavedValueNotifier<int>(PrefKeys.defaultHealthBackfillDays),
+    );
+
+/// Timestamp of the last successful health read/write.
+final healthLastSyncAtProvider =
+    NotifierProvider<SavedValueNotifier<DateTime?>, DateTime?>(
+      () => SavedValueNotifier<DateTime?>(null),
+    );
+
 class SavedValueNotifier<T> extends Notifier<T> {
   SavedValueNotifier(this._initial);
   final T _initial;
@@ -188,4 +260,9 @@ ThemeMode parseThemeMode(String value) {
 int parseRestSeconds(String value) {
   final seconds = int.tryParse(value) ?? PrefKeys.defaultRestSeconds;
   return seconds >= 15 ? seconds : PrefKeys.defaultRestSeconds;
+}
+
+int parseHealthBackfillDays(String value) {
+  final days = int.tryParse(value) ?? PrefKeys.defaultHealthBackfillDays;
+  return days >= 1 && days <= 365 ? days : PrefKeys.defaultHealthBackfillDays;
 }

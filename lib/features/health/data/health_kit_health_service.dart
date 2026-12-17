@@ -108,6 +108,9 @@ class HealthKitHealthService extends HealthPluginServiceBase {
   }
 
   @override
+  Future<void> installHealthConnect() async {}
+
+  @override
   Uri get settingsUri => Uri.parse('x-apple-health://');
 
   @override
