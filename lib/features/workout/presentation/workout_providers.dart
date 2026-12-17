@@ -231,6 +231,10 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
   static const _voiceMaxRestartAttempts = 5;
   static const _voicePulseDuration = Duration(milliseconds: 700);
 
+  /// A normal end-of-utterance restart is only a handoff to the next listen
+  /// session, so keep it short enough for continuous fast counting.
+  static const _voiceNormalRestartDelay = Duration(milliseconds: 120);
+
   @override
   RepDetectorState build() {
     ref.onDispose(() {
@@ -624,7 +628,7 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
     final match = parser.parseLastMatch(text);
     final number = match?.value;
     final confidence = transcript.confidence;
-    final lowConfidence = confidence != null && confidence < 0.35;
+    final lowConfidence = confidence != null && confidence <= 0.20;
 
     if (text.isNotEmpty) _scheduleVoiceTranscriptClear();
 
@@ -711,7 +715,7 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
           );
           return;
         }
-        _scheduleVoiceRestart(generation);
+        _scheduleVoiceRestart(generation, fast: true);
     }
   }
 
@@ -735,7 +739,7 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
     _scheduleVoiceRestart(generation);
   }
 
-  void _scheduleVoiceRestart(int generation) {
+  void _scheduleVoiceRestart(int generation, {bool fast = false}) {
     if (!ref.mounted || generation != _voiceGeneration) return;
     if (!_shouldListen) return;
 
@@ -755,9 +759,12 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
     _voiceRestartTimer?.cancel();
     final attempt = _voiceRestartAttempt;
     _voiceRestartAttempt = attempt + 1;
-    final delay = _voiceRestartBase * (1 << attempt);
+    final backoff = _voiceRestartBase * (1 << attempt);
+    final delay = fast
+        ? _voiceNormalRestartDelay
+        : (backoff > _voiceRestartMax ? _voiceRestartMax : backoff);
     _voiceRestartTimer = Timer(
-      delay > _voiceRestartMax ? _voiceRestartMax : delay,
+      delay,
       () {
         _voiceRestartTimer = null;
         if (!ref.mounted || generation != _voiceGeneration) return;

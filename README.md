@@ -134,7 +134,10 @@ The speech recognizer is tuned for fast, normal-volume counting:
 - Partial results update the rep count while a number is being spoken.
 - A 600 ms pause timeout recognizes short numbers within roughly one second,
   while still allowing natural pauses before larger two- and three-digit numbers.
-- Number vocabulary is supplied as a recognition hint to reduce substitutions.
+- A finished utterance hands off to the next listen session in about 120 ms so
+  reps can be counted continuously without long gaps.
+- Concatenated fast numbers such as `23` or `1920` are unpacked against the
+  current count, so counting quickly does not skip ahead.
 - Recognition stays open for up to 45 seconds to avoid repeated listener churn.
 - A 0.20 confidence threshold accepts normal-volume results while clearly weak
   hypotheses remain visible but do not change the count.

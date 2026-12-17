@@ -137,8 +137,11 @@ class SpeechToTextRecognitionService implements SpeechRecognitionService {
           partialResults: true,
           cancelOnError: false,
           onDevice: onDevice,
-          listenMode: ListenMode.dictation,
-          pauseFor: const Duration(seconds: 2),
+          listenMode: ListenMode.confirmation,
+          // Keep the post-speech silence short enough to register rapid reps,
+          // while still letting multi-word numbers such as "twenty three"
+          // finish naturally.
+          pauseFor: const Duration(milliseconds: 600),
           listenFor: const Duration(seconds: 45),
         ),
       );

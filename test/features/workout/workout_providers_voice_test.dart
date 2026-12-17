@@ -197,6 +197,16 @@ void main() {
     expect(state.repCount, 0);
     expect(state.voice.lastTranscript, 'twelve');
     expect(state.voice.lastSpokenNumber, 12);
+
+    // Slightly stronger partials are accepted for responsive counting.
+    speech.emitTranscript(
+      const VoiceTranscript(
+        text: 'twelve',
+        isFinal: false,
+        confidence: 0.25,
+      ),
+    );
+    expect(container.read(repDetectorProvider).repCount, 12);
   });
 
   test('fast merged numbers advance to the last spoken rep', () async {
@@ -234,6 +244,24 @@ void main() {
 
     speech.emitTranscript(const VoiceTranscript(text: '123', isFinal: false));
     expect(container.read(repDetectorProvider).repCount, 3);
+  });
+
+  test('normal utterance completion restarts quickly', () async {
+    final container = await startVoice();
+    addTearDown(container.dispose);
+
+    speech.emitStatus(VoiceRecognitionStatus.done);
+    expect(
+      container.read(repDetectorProvider).voice.status,
+      VoiceSessionStatus.restarting,
+    );
+
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    expect(speech.startCalls, 2);
+    expect(
+      container.read(repDetectorProvider).voice.status,
+      VoiceSessionStatus.listening,
+    );
   });
 
   test('pause cancels the service and resume starts it again', () async {
