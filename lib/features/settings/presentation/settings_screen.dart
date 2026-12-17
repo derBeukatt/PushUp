@@ -11,7 +11,9 @@ import '../../../domain/services/vacation_calendar.dart';
 import '../../workout/domain/rep_counting_mode.dart';
 import '../../workout/domain/rep_detector.dart';
 import '../../workout/domain/voice_language.dart';
+import '../../health/presentation/health_settings_section.dart';
 import '../../workout/domain/workout_rest_behavior.dart';
+import 'settings_components.dart';
 import 'settings_providers.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -54,7 +56,7 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 24),
-          _Section(
+          SettingsSection(
             title: 'Appearance',
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -89,7 +91,7 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 20),
-          _Section(
+          SettingsSection(
             title: 'Goal',
             child: goalsAsync.when(
               loading: () => const Padding(
@@ -102,7 +104,7 @@ class SettingsScreen extends ConsumerWidget {
               ),
               data: (goals) => Column(
                 children: [
-                  _SettingTile(
+                  SettingsTile(
                     icon: Icons.flag_rounded,
                     title: goals.isSet
                         ? '${goals.period!.label} goal'
@@ -110,7 +112,7 @@ class SettingsScreen extends ConsumerWidget {
                     subtitle: goals.isSet
                         ? '${goals.target} push-ups ${_periodHint(goals.period!)}'
                         : 'Choose daily, weekly, or monthly — one at a time',
-                    trailing: _StatusPill(
+                    trailing: SettingsStatusPill(
                       label: goals.isSet ? '${goals.target}' : 'Not set',
                     ),
                     onTap: () => _editGoal(context, ref, goals),
@@ -144,11 +146,11 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 20),
-          _Section(
+          SettingsSection(
             title: 'Recovery',
             child: Column(
               children: [
-                _SettingTile(
+                SettingsTile(
                   icon: active == null
                       ? Icons.flight_takeoff_rounded
                       : Icons.beach_access_rounded,
@@ -156,7 +158,9 @@ class SettingsScreen extends ConsumerWidget {
                   subtitle: active == null
                       ? 'Keep your streak safe while you are away'
                       : '${active.mode.name} until ${active.endDate?.isoDate ?? 'turned off'}',
-                  trailing: _StatusPill(label: active == null ? 'Off' : 'On'),
+                  trailing: SettingsStatusPill(
+                    label: active == null ? 'Off' : 'On',
+                  ),
                   onTap: () => _manageVacation(context, ref, active),
                 ),
                 if (active != null)
@@ -192,24 +196,26 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 20),
-          _Section(
+          SettingsSection(
             title: 'Workout',
             child: Column(
               children: [
-                _SettingTile(
+                SettingsTile(
                   icon: _modeIcon(countingMode),
                   title: 'Rep counting mode',
                   subtitle: _modeDescription(countingMode),
-                  trailing: _StatusPill(label: _modeLabel(countingMode)),
+                  trailing: SettingsStatusPill(label: _modeLabel(countingMode)),
                   onTap: () => _editCountingMode(context, ref, countingMode),
                 ),
                 if (countingMode == RepCountingMode.voice) ...[
                   const Divider(indent: 64),
-                  _SettingTile(
+                  SettingsTile(
                     icon: Icons.translate_rounded,
                     title: 'Voice language',
                     subtitle: _voiceLanguageSubtitle(voiceLanguage),
-                    trailing: _StatusPill(label: voiceLanguage.shortLabel),
+                    trailing: SettingsStatusPill(
+                      label: voiceLanguage.shortLabel,
+                    ),
                     onTap: () =>
                         _editVoiceLanguage(context, ref, voiceLanguage),
                   ),
@@ -231,9 +237,7 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                     value: voicePreferOnDevice,
                     onChanged: (value) async {
-                      ref
-                          .read(voicePreferOnDeviceProvider.notifier)
-                          .set(value);
+                      ref.read(voicePreferOnDeviceProvider.notifier).set(value);
                       await ref
                           .read(workoutRepositoryProvider)
                           .saveSetting(
@@ -254,21 +258,23 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                 ],
                 const Divider(indent: 64),
-                _SettingTile(
+                SettingsTile(
                   icon: Icons.timer_outlined,
                   title: 'Rest timer',
                   subtitle: 'Default pause during a workout',
-                  trailing: _StatusPill(label: _formatSeconds(restSeconds)),
+                  trailing: SettingsStatusPill(
+                    label: _formatSeconds(restSeconds),
+                  ),
                   onTap: () => _editRestSeconds(context, ref, restSeconds),
                 ),
                 const Divider(indent: 64),
-                _SettingTile(
+                SettingsTile(
                   icon: Icons.hourglass_bottom_rounded,
                   title: 'Workout time during rest',
                   subtitle: restBehavior == WorkoutRestBehavior.keepRunning
                       ? 'Default — workout time keeps running during rest'
                       : 'Pause — workout time pauses during rest',
-                  trailing: _StatusPill(
+                  trailing: SettingsStatusPill(
                     label: restBehavior == WorkoutRestBehavior.keepRunning
                         ? 'Default'
                         : 'Pause',
@@ -277,11 +283,11 @@ class SettingsScreen extends ConsumerWidget {
                       _editWorkoutRestBehavior(context, ref, restBehavior),
                 ),
                 const Divider(indent: 64),
-                _SettingTile(
+                SettingsTile(
                   icon: Icons.tune_rounded,
                   title: 'Detection sensitivity',
                   subtitle: 'How strictly a rep is recognized',
-                  trailing: _StatusPill(label: sensitivity.name),
+                  trailing: SettingsStatusPill(label: sensitivity.name),
                   onTap: () => _editSensitivity(context, ref, sensitivity),
                 ),
                 const Divider(indent: 64),
@@ -312,15 +318,17 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 20),
-          const _Section(
+          const HealthSettingsSection(),
+          const SizedBox(height: 20),
+          const SettingsSection(
             title: 'About',
-            child: _SettingTile(
+            child: SettingsTile(
               icon: Icons.info_outline_rounded,
               title: 'PushUp Tracker',
               subtitle:
                   'Camera detection and voice counting, built locally. '
                   'Audio is never recorded or stored.',
-              trailing: _StatusPill(label: 'v1.0.0'),
+              trailing: SettingsStatusPill(label: 'v1.0.0'),
             ),
           ),
         ],
@@ -430,17 +438,13 @@ class SettingsScreen extends ConsumerWidget {
   static String _modeDescription(RepCountingMode mode) => switch (mode) {
     RepCountingMode.auto => 'Camera counts reps, with manual correction',
     RepCountingMode.voice => 'Count reps out loud — microphone only',
-    RepCountingMode.manual =>
-      'Manual only — camera and detection are disabled',
+    RepCountingMode.manual => 'Manual only — camera and detection are disabled',
   };
 
   static String _voiceLanguageSubtitle(VoiceLanguage selected) {
     if (selected != VoiceLanguage.automatic) return selected.nativeLabel;
-    final deviceLanguage = WidgetsBinding
-        .instance
-        .platformDispatcher
-        .locale
-        .languageCode;
+    final deviceLanguage =
+        WidgetsBinding.instance.platformDispatcher.locale.languageCode;
     final resolved = resolveVoiceLanguage(selected, deviceLanguage);
     return resolved == null
         ? 'Automatic — device language (digits only)'
@@ -808,103 +812,5 @@ class SettingsScreen extends ConsumerWidget {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
-  }
-}
-
-class _Section extends StatelessWidget {
-  const _Section({required this.title, required this.child});
-
-  final String title;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 8),
-          child: Text(
-            title.toUpperCase(),
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.4,
-            ),
-          ),
-        ),
-        Card(child: child),
-      ],
-    );
-  }
-}
-
-class _SettingTile extends StatelessWidget {
-  const _SettingTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.trailing,
-    this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final Widget trailing;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-
-    return ListTile(
-      onTap: onTap,
-      leading: Container(
-        width: 38,
-        height: 38,
-        decoration: BoxDecoration(
-          color: colors.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Icon(icon, size: 20, color: colors.onSurfaceVariant),
-      ),
-      title: Text(title, style: theme.textTheme.titleSmall),
-      subtitle: Text(
-        subtitle,
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: colors.onSurfaceVariant,
-        ),
-      ),
-      trailing: trailing,
-    );
-  }
-}
-
-class _StatusPill extends StatelessWidget {
-  const _StatusPill({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        label,
-        style: theme.textTheme.labelSmall?.copyWith(
-          color: colors.onSurfaceVariant,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
   }
 }

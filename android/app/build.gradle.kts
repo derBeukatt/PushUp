@@ -6,7 +6,8 @@ plugins {
 
 android {
     namespace = "com.pushup.pushup_tracker"
-    compileSdk = flutter.compileSdkVersion
+    // health 14 (Health Connect client 1.2.0-alpha06) requires API 37.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

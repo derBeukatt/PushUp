@@ -26,6 +26,10 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSHealthShareUsageDescription</key>
+	<string>PushUp Tracker reads your heart rate for the time window of a workout so you can see how hard you worked.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>PushUp Tracker can save completed push-up workouts to Apple Health.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Pushup Tracker uses the camera to detect your face and count push-up repetitions on-device. No video is recorded or uploaded.</string>
 	<key>NSMotionUsageDescription</key>
