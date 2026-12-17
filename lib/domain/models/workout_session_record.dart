@@ -1,5 +1,22 @@
+import '../../features/health/domain/heart_rate_summary.dart';
 import '../models/enums.dart';
 import '../models/local_date.dart';
+
+/// A newly persisted completed workout, returned from
+/// `WorkoutRepository.saveCompletedSession`.
+class SavedWorkoutSession {
+  const SavedWorkoutSession({
+    required this.id,
+    required this.startedAt,
+    required this.endedAt,
+    required this.repCount,
+  });
+
+  final String id;
+  final DateTime startedAt;
+  final DateTime endedAt;
+  final int repCount;
+}
 
 /// The domain view of a saved workout.
 ///
@@ -11,6 +28,9 @@ class WorkoutSessionRecord {
     required this.completedAt,
     required this.repCount,
     this.status = WorkoutSessionStatus.completed,
+    this.startedAt,
+    this.durationSeconds,
+    this.heartRate,
   }) {
     if (repCount < 0) {
       throw ArgumentError.value(
@@ -25,6 +45,9 @@ class WorkoutSessionRecord {
   final DateTime completedAt;
   final int repCount;
   final WorkoutSessionStatus status;
+  final DateTime? startedAt;
+  final int? durationSeconds;
+  final HeartRateSummary? heartRate;
 
   bool get countsTowardProgress {
     return status == WorkoutSessionStatus.completed && repCount > 0;

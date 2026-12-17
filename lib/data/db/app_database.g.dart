@@ -1929,6 +1929,1320 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
   }
 }
 
+class $SessionHeartRatesTable extends SessionHeartRates
+    with TableInfo<$SessionHeartRatesTable, SessionHeartRateRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SessionHeartRatesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _sessionIdMeta = const VerificationMeta(
+    'sessionId',
+  );
+  @override
+  late final GeneratedColumn<String> sessionId = GeneratedColumn<String>(
+    'session_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES workout_sessions (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _windowStartMeta = const VerificationMeta(
+    'windowStart',
+  );
+  @override
+  late final GeneratedColumn<DateTime> windowStart = GeneratedColumn<DateTime>(
+    'window_start',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _windowEndMeta = const VerificationMeta(
+    'windowEnd',
+  );
+  @override
+  late final GeneratedColumn<DateTime> windowEnd = GeneratedColumn<DateTime>(
+    'window_end',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _averageBpmMeta = const VerificationMeta(
+    'averageBpm',
+  );
+  @override
+  late final GeneratedColumn<int> averageBpm = GeneratedColumn<int>(
+    'average_bpm',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _minBpmMeta = const VerificationMeta('minBpm');
+  @override
+  late final GeneratedColumn<int> minBpm = GeneratedColumn<int>(
+    'min_bpm',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _maxBpmMeta = const VerificationMeta('maxBpm');
+  @override
+  late final GeneratedColumn<int> maxBpm = GeneratedColumn<int>(
+    'max_bpm',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sampleCountMeta = const VerificationMeta(
+    'sampleCount',
+  );
+  @override
+  late final GeneratedColumn<int> sampleCount = GeneratedColumn<int>(
+    'sample_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _coverageSecondsMeta = const VerificationMeta(
+    'coverageSeconds',
+  );
+  @override
+  late final GeneratedColumn<int> coverageSeconds = GeneratedColumn<int>(
+    'coverage_seconds',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _sourceNamesMeta = const VerificationMeta(
+    'sourceNames',
+  );
+  @override
+  late final GeneratedColumn<String> sourceNames = GeneratedColumn<String>(
+    'source_names',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<HeartRateSyncStatus, String>
+  status =
+      GeneratedColumn<String>(
+        'status',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<HeartRateSyncStatus>(
+        $SessionHeartRatesTable.$converterstatus,
+      );
+  static const VerificationMeta _attemptsMeta = const VerificationMeta(
+    'attempts',
+  );
+  @override
+  late final GeneratedColumn<int> attempts = GeneratedColumn<int>(
+    'attempts',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _nextAttemptAtMeta = const VerificationMeta(
+    'nextAttemptAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> nextAttemptAt =
+      GeneratedColumn<DateTime>(
+        'next_attempt_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _fetchedAtMeta = const VerificationMeta(
+    'fetchedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> fetchedAt = GeneratedColumn<DateTime>(
+    'fetched_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastErrorMeta = const VerificationMeta(
+    'lastError',
+  );
+  @override
+  late final GeneratedColumn<String> lastError = GeneratedColumn<String>(
+    'last_error',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    sessionId,
+    windowStart,
+    windowEnd,
+    averageBpm,
+    minBpm,
+    maxBpm,
+    sampleCount,
+    coverageSeconds,
+    sourceNames,
+    status,
+    attempts,
+    nextAttemptAt,
+    fetchedAt,
+    lastError,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'session_heart_rates';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SessionHeartRateRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('session_id')) {
+      context.handle(
+        _sessionIdMeta,
+        sessionId.isAcceptableOrUnknown(data['session_id']!, _sessionIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sessionIdMeta);
+    }
+    if (data.containsKey('window_start')) {
+      context.handle(
+        _windowStartMeta,
+        windowStart.isAcceptableOrUnknown(
+          data['window_start']!,
+          _windowStartMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_windowStartMeta);
+    }
+    if (data.containsKey('window_end')) {
+      context.handle(
+        _windowEndMeta,
+        windowEnd.isAcceptableOrUnknown(data['window_end']!, _windowEndMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_windowEndMeta);
+    }
+    if (data.containsKey('average_bpm')) {
+      context.handle(
+        _averageBpmMeta,
+        averageBpm.isAcceptableOrUnknown(data['average_bpm']!, _averageBpmMeta),
+      );
+    }
+    if (data.containsKey('min_bpm')) {
+      context.handle(
+        _minBpmMeta,
+        minBpm.isAcceptableOrUnknown(data['min_bpm']!, _minBpmMeta),
+      );
+    }
+    if (data.containsKey('max_bpm')) {
+      context.handle(
+        _maxBpmMeta,
+        maxBpm.isAcceptableOrUnknown(data['max_bpm']!, _maxBpmMeta),
+      );
+    }
+    if (data.containsKey('sample_count')) {
+      context.handle(
+        _sampleCountMeta,
+        sampleCount.isAcceptableOrUnknown(
+          data['sample_count']!,
+          _sampleCountMeta,
+        ),
+      );
+    }
+    if (data.containsKey('coverage_seconds')) {
+      context.handle(
+        _coverageSecondsMeta,
+        coverageSeconds.isAcceptableOrUnknown(
+          data['coverage_seconds']!,
+          _coverageSecondsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('source_names')) {
+      context.handle(
+        _sourceNamesMeta,
+        sourceNames.isAcceptableOrUnknown(
+          data['source_names']!,
+          _sourceNamesMeta,
+        ),
+      );
+    }
+    if (data.containsKey('attempts')) {
+      context.handle(
+        _attemptsMeta,
+        attempts.isAcceptableOrUnknown(data['attempts']!, _attemptsMeta),
+      );
+    }
+    if (data.containsKey('next_attempt_at')) {
+      context.handle(
+        _nextAttemptAtMeta,
+        nextAttemptAt.isAcceptableOrUnknown(
+          data['next_attempt_at']!,
+          _nextAttemptAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('fetched_at')) {
+      context.handle(
+        _fetchedAtMeta,
+        fetchedAt.isAcceptableOrUnknown(data['fetched_at']!, _fetchedAtMeta),
+      );
+    }
+    if (data.containsKey('last_error')) {
+      context.handle(
+        _lastErrorMeta,
+        lastError.isAcceptableOrUnknown(data['last_error']!, _lastErrorMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {sessionId};
+  @override
+  SessionHeartRateRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SessionHeartRateRow(
+      sessionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}session_id'],
+      )!,
+      windowStart: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}window_start'],
+      )!,
+      windowEnd: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}window_end'],
+      )!,
+      averageBpm: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}average_bpm'],
+      ),
+      minBpm: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}min_bpm'],
+      ),
+      maxBpm: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}max_bpm'],
+      ),
+      sampleCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sample_count'],
+      )!,
+      coverageSeconds: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}coverage_seconds'],
+      )!,
+      sourceNames: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_names'],
+      ),
+      status: $SessionHeartRatesTable.$converterstatus.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}status'],
+        )!,
+      ),
+      attempts: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}attempts'],
+      )!,
+      nextAttemptAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}next_attempt_at'],
+      ),
+      fetchedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}fetched_at'],
+      ),
+      lastError: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_error'],
+      ),
+    );
+  }
+
+  @override
+  $SessionHeartRatesTable createAlias(String alias) {
+    return $SessionHeartRatesTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<HeartRateSyncStatus, String, String>
+  $converterstatus = const EnumNameConverter<HeartRateSyncStatus>(
+    HeartRateSyncStatus.values,
+  );
+}
+
+class SessionHeartRateRow extends DataClass
+    implements Insertable<SessionHeartRateRow> {
+  final String sessionId;
+  final DateTime windowStart;
+  final DateTime windowEnd;
+  final int? averageBpm;
+  final int? minBpm;
+  final int? maxBpm;
+  final int sampleCount;
+  final int coverageSeconds;
+  final String? sourceNames;
+  final HeartRateSyncStatus status;
+  final int attempts;
+  final DateTime? nextAttemptAt;
+  final DateTime? fetchedAt;
+  final String? lastError;
+  const SessionHeartRateRow({
+    required this.sessionId,
+    required this.windowStart,
+    required this.windowEnd,
+    this.averageBpm,
+    this.minBpm,
+    this.maxBpm,
+    required this.sampleCount,
+    required this.coverageSeconds,
+    this.sourceNames,
+    required this.status,
+    required this.attempts,
+    this.nextAttemptAt,
+    this.fetchedAt,
+    this.lastError,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['session_id'] = Variable<String>(sessionId);
+    map['window_start'] = Variable<DateTime>(windowStart);
+    map['window_end'] = Variable<DateTime>(windowEnd);
+    if (!nullToAbsent || averageBpm != null) {
+      map['average_bpm'] = Variable<int>(averageBpm);
+    }
+    if (!nullToAbsent || minBpm != null) {
+      map['min_bpm'] = Variable<int>(minBpm);
+    }
+    if (!nullToAbsent || maxBpm != null) {
+      map['max_bpm'] = Variable<int>(maxBpm);
+    }
+    map['sample_count'] = Variable<int>(sampleCount);
+    map['coverage_seconds'] = Variable<int>(coverageSeconds);
+    if (!nullToAbsent || sourceNames != null) {
+      map['source_names'] = Variable<String>(sourceNames);
+    }
+    {
+      map['status'] = Variable<String>(
+        $SessionHeartRatesTable.$converterstatus.toSql(status),
+      );
+    }
+    map['attempts'] = Variable<int>(attempts);
+    if (!nullToAbsent || nextAttemptAt != null) {
+      map['next_attempt_at'] = Variable<DateTime>(nextAttemptAt);
+    }
+    if (!nullToAbsent || fetchedAt != null) {
+      map['fetched_at'] = Variable<DateTime>(fetchedAt);
+    }
+    if (!nullToAbsent || lastError != null) {
+      map['last_error'] = Variable<String>(lastError);
+    }
+    return map;
+  }
+
+  SessionHeartRatesCompanion toCompanion(bool nullToAbsent) {
+    return SessionHeartRatesCompanion(
+      sessionId: Value(sessionId),
+      windowStart: Value(windowStart),
+      windowEnd: Value(windowEnd),
+      averageBpm: averageBpm == null && nullToAbsent
+          ? const Value.absent()
+          : Value(averageBpm),
+      minBpm: minBpm == null && nullToAbsent
+          ? const Value.absent()
+          : Value(minBpm),
+      maxBpm: maxBpm == null && nullToAbsent
+          ? const Value.absent()
+          : Value(maxBpm),
+      sampleCount: Value(sampleCount),
+      coverageSeconds: Value(coverageSeconds),
+      sourceNames: sourceNames == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sourceNames),
+      status: Value(status),
+      attempts: Value(attempts),
+      nextAttemptAt: nextAttemptAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(nextAttemptAt),
+      fetchedAt: fetchedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(fetchedAt),
+      lastError: lastError == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastError),
+    );
+  }
+
+  factory SessionHeartRateRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SessionHeartRateRow(
+      sessionId: serializer.fromJson<String>(json['sessionId']),
+      windowStart: serializer.fromJson<DateTime>(json['windowStart']),
+      windowEnd: serializer.fromJson<DateTime>(json['windowEnd']),
+      averageBpm: serializer.fromJson<int?>(json['averageBpm']),
+      minBpm: serializer.fromJson<int?>(json['minBpm']),
+      maxBpm: serializer.fromJson<int?>(json['maxBpm']),
+      sampleCount: serializer.fromJson<int>(json['sampleCount']),
+      coverageSeconds: serializer.fromJson<int>(json['coverageSeconds']),
+      sourceNames: serializer.fromJson<String?>(json['sourceNames']),
+      status: $SessionHeartRatesTable.$converterstatus.fromJson(
+        serializer.fromJson<String>(json['status']),
+      ),
+      attempts: serializer.fromJson<int>(json['attempts']),
+      nextAttemptAt: serializer.fromJson<DateTime?>(json['nextAttemptAt']),
+      fetchedAt: serializer.fromJson<DateTime?>(json['fetchedAt']),
+      lastError: serializer.fromJson<String?>(json['lastError']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'sessionId': serializer.toJson<String>(sessionId),
+      'windowStart': serializer.toJson<DateTime>(windowStart),
+      'windowEnd': serializer.toJson<DateTime>(windowEnd),
+      'averageBpm': serializer.toJson<int?>(averageBpm),
+      'minBpm': serializer.toJson<int?>(minBpm),
+      'maxBpm': serializer.toJson<int?>(maxBpm),
+      'sampleCount': serializer.toJson<int>(sampleCount),
+      'coverageSeconds': serializer.toJson<int>(coverageSeconds),
+      'sourceNames': serializer.toJson<String?>(sourceNames),
+      'status': serializer.toJson<String>(
+        $SessionHeartRatesTable.$converterstatus.toJson(status),
+      ),
+      'attempts': serializer.toJson<int>(attempts),
+      'nextAttemptAt': serializer.toJson<DateTime?>(nextAttemptAt),
+      'fetchedAt': serializer.toJson<DateTime?>(fetchedAt),
+      'lastError': serializer.toJson<String?>(lastError),
+    };
+  }
+
+  SessionHeartRateRow copyWith({
+    String? sessionId,
+    DateTime? windowStart,
+    DateTime? windowEnd,
+    Value<int?> averageBpm = const Value.absent(),
+    Value<int?> minBpm = const Value.absent(),
+    Value<int?> maxBpm = const Value.absent(),
+    int? sampleCount,
+    int? coverageSeconds,
+    Value<String?> sourceNames = const Value.absent(),
+    HeartRateSyncStatus? status,
+    int? attempts,
+    Value<DateTime?> nextAttemptAt = const Value.absent(),
+    Value<DateTime?> fetchedAt = const Value.absent(),
+    Value<String?> lastError = const Value.absent(),
+  }) => SessionHeartRateRow(
+    sessionId: sessionId ?? this.sessionId,
+    windowStart: windowStart ?? this.windowStart,
+    windowEnd: windowEnd ?? this.windowEnd,
+    averageBpm: averageBpm.present ? averageBpm.value : this.averageBpm,
+    minBpm: minBpm.present ? minBpm.value : this.minBpm,
+    maxBpm: maxBpm.present ? maxBpm.value : this.maxBpm,
+    sampleCount: sampleCount ?? this.sampleCount,
+    coverageSeconds: coverageSeconds ?? this.coverageSeconds,
+    sourceNames: sourceNames.present ? sourceNames.value : this.sourceNames,
+    status: status ?? this.status,
+    attempts: attempts ?? this.attempts,
+    nextAttemptAt: nextAttemptAt.present
+        ? nextAttemptAt.value
+        : this.nextAttemptAt,
+    fetchedAt: fetchedAt.present ? fetchedAt.value : this.fetchedAt,
+    lastError: lastError.present ? lastError.value : this.lastError,
+  );
+  SessionHeartRateRow copyWithCompanion(SessionHeartRatesCompanion data) {
+    return SessionHeartRateRow(
+      sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
+      windowStart: data.windowStart.present
+          ? data.windowStart.value
+          : this.windowStart,
+      windowEnd: data.windowEnd.present ? data.windowEnd.value : this.windowEnd,
+      averageBpm: data.averageBpm.present
+          ? data.averageBpm.value
+          : this.averageBpm,
+      minBpm: data.minBpm.present ? data.minBpm.value : this.minBpm,
+      maxBpm: data.maxBpm.present ? data.maxBpm.value : this.maxBpm,
+      sampleCount: data.sampleCount.present
+          ? data.sampleCount.value
+          : this.sampleCount,
+      coverageSeconds: data.coverageSeconds.present
+          ? data.coverageSeconds.value
+          : this.coverageSeconds,
+      sourceNames: data.sourceNames.present
+          ? data.sourceNames.value
+          : this.sourceNames,
+      status: data.status.present ? data.status.value : this.status,
+      attempts: data.attempts.present ? data.attempts.value : this.attempts,
+      nextAttemptAt: data.nextAttemptAt.present
+          ? data.nextAttemptAt.value
+          : this.nextAttemptAt,
+      fetchedAt: data.fetchedAt.present ? data.fetchedAt.value : this.fetchedAt,
+      lastError: data.lastError.present ? data.lastError.value : this.lastError,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SessionHeartRateRow(')
+          ..write('sessionId: $sessionId, ')
+          ..write('windowStart: $windowStart, ')
+          ..write('windowEnd: $windowEnd, ')
+          ..write('averageBpm: $averageBpm, ')
+          ..write('minBpm: $minBpm, ')
+          ..write('maxBpm: $maxBpm, ')
+          ..write('sampleCount: $sampleCount, ')
+          ..write('coverageSeconds: $coverageSeconds, ')
+          ..write('sourceNames: $sourceNames, ')
+          ..write('status: $status, ')
+          ..write('attempts: $attempts, ')
+          ..write('nextAttemptAt: $nextAttemptAt, ')
+          ..write('fetchedAt: $fetchedAt, ')
+          ..write('lastError: $lastError')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    sessionId,
+    windowStart,
+    windowEnd,
+    averageBpm,
+    minBpm,
+    maxBpm,
+    sampleCount,
+    coverageSeconds,
+    sourceNames,
+    status,
+    attempts,
+    nextAttemptAt,
+    fetchedAt,
+    lastError,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SessionHeartRateRow &&
+          other.sessionId == this.sessionId &&
+          other.windowStart == this.windowStart &&
+          other.windowEnd == this.windowEnd &&
+          other.averageBpm == this.averageBpm &&
+          other.minBpm == this.minBpm &&
+          other.maxBpm == this.maxBpm &&
+          other.sampleCount == this.sampleCount &&
+          other.coverageSeconds == this.coverageSeconds &&
+          other.sourceNames == this.sourceNames &&
+          other.status == this.status &&
+          other.attempts == this.attempts &&
+          other.nextAttemptAt == this.nextAttemptAt &&
+          other.fetchedAt == this.fetchedAt &&
+          other.lastError == this.lastError);
+}
+
+class SessionHeartRatesCompanion extends UpdateCompanion<SessionHeartRateRow> {
+  final Value<String> sessionId;
+  final Value<DateTime> windowStart;
+  final Value<DateTime> windowEnd;
+  final Value<int?> averageBpm;
+  final Value<int?> minBpm;
+  final Value<int?> maxBpm;
+  final Value<int> sampleCount;
+  final Value<int> coverageSeconds;
+  final Value<String?> sourceNames;
+  final Value<HeartRateSyncStatus> status;
+  final Value<int> attempts;
+  final Value<DateTime?> nextAttemptAt;
+  final Value<DateTime?> fetchedAt;
+  final Value<String?> lastError;
+  final Value<int> rowid;
+  const SessionHeartRatesCompanion({
+    this.sessionId = const Value.absent(),
+    this.windowStart = const Value.absent(),
+    this.windowEnd = const Value.absent(),
+    this.averageBpm = const Value.absent(),
+    this.minBpm = const Value.absent(),
+    this.maxBpm = const Value.absent(),
+    this.sampleCount = const Value.absent(),
+    this.coverageSeconds = const Value.absent(),
+    this.sourceNames = const Value.absent(),
+    this.status = const Value.absent(),
+    this.attempts = const Value.absent(),
+    this.nextAttemptAt = const Value.absent(),
+    this.fetchedAt = const Value.absent(),
+    this.lastError = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SessionHeartRatesCompanion.insert({
+    required String sessionId,
+    required DateTime windowStart,
+    required DateTime windowEnd,
+    this.averageBpm = const Value.absent(),
+    this.minBpm = const Value.absent(),
+    this.maxBpm = const Value.absent(),
+    this.sampleCount = const Value.absent(),
+    this.coverageSeconds = const Value.absent(),
+    this.sourceNames = const Value.absent(),
+    required HeartRateSyncStatus status,
+    this.attempts = const Value.absent(),
+    this.nextAttemptAt = const Value.absent(),
+    this.fetchedAt = const Value.absent(),
+    this.lastError = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : sessionId = Value(sessionId),
+       windowStart = Value(windowStart),
+       windowEnd = Value(windowEnd),
+       status = Value(status);
+  static Insertable<SessionHeartRateRow> custom({
+    Expression<String>? sessionId,
+    Expression<DateTime>? windowStart,
+    Expression<DateTime>? windowEnd,
+    Expression<int>? averageBpm,
+    Expression<int>? minBpm,
+    Expression<int>? maxBpm,
+    Expression<int>? sampleCount,
+    Expression<int>? coverageSeconds,
+    Expression<String>? sourceNames,
+    Expression<String>? status,
+    Expression<int>? attempts,
+    Expression<DateTime>? nextAttemptAt,
+    Expression<DateTime>? fetchedAt,
+    Expression<String>? lastError,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (sessionId != null) 'session_id': sessionId,
+      if (windowStart != null) 'window_start': windowStart,
+      if (windowEnd != null) 'window_end': windowEnd,
+      if (averageBpm != null) 'average_bpm': averageBpm,
+      if (minBpm != null) 'min_bpm': minBpm,
+      if (maxBpm != null) 'max_bpm': maxBpm,
+      if (sampleCount != null) 'sample_count': sampleCount,
+      if (coverageSeconds != null) 'coverage_seconds': coverageSeconds,
+      if (sourceNames != null) 'source_names': sourceNames,
+      if (status != null) 'status': status,
+      if (attempts != null) 'attempts': attempts,
+      if (nextAttemptAt != null) 'next_attempt_at': nextAttemptAt,
+      if (fetchedAt != null) 'fetched_at': fetchedAt,
+      if (lastError != null) 'last_error': lastError,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SessionHeartRatesCompanion copyWith({
+    Value<String>? sessionId,
+    Value<DateTime>? windowStart,
+    Value<DateTime>? windowEnd,
+    Value<int?>? averageBpm,
+    Value<int?>? minBpm,
+    Value<int?>? maxBpm,
+    Value<int>? sampleCount,
+    Value<int>? coverageSeconds,
+    Value<String?>? sourceNames,
+    Value<HeartRateSyncStatus>? status,
+    Value<int>? attempts,
+    Value<DateTime?>? nextAttemptAt,
+    Value<DateTime?>? fetchedAt,
+    Value<String?>? lastError,
+    Value<int>? rowid,
+  }) {
+    return SessionHeartRatesCompanion(
+      sessionId: sessionId ?? this.sessionId,
+      windowStart: windowStart ?? this.windowStart,
+      windowEnd: windowEnd ?? this.windowEnd,
+      averageBpm: averageBpm ?? this.averageBpm,
+      minBpm: minBpm ?? this.minBpm,
+      maxBpm: maxBpm ?? this.maxBpm,
+      sampleCount: sampleCount ?? this.sampleCount,
+      coverageSeconds: coverageSeconds ?? this.coverageSeconds,
+      sourceNames: sourceNames ?? this.sourceNames,
+      status: status ?? this.status,
+      attempts: attempts ?? this.attempts,
+      nextAttemptAt: nextAttemptAt ?? this.nextAttemptAt,
+      fetchedAt: fetchedAt ?? this.fetchedAt,
+      lastError: lastError ?? this.lastError,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (sessionId.present) {
+      map['session_id'] = Variable<String>(sessionId.value);
+    }
+    if (windowStart.present) {
+      map['window_start'] = Variable<DateTime>(windowStart.value);
+    }
+    if (windowEnd.present) {
+      map['window_end'] = Variable<DateTime>(windowEnd.value);
+    }
+    if (averageBpm.present) {
+      map['average_bpm'] = Variable<int>(averageBpm.value);
+    }
+    if (minBpm.present) {
+      map['min_bpm'] = Variable<int>(minBpm.value);
+    }
+    if (maxBpm.present) {
+      map['max_bpm'] = Variable<int>(maxBpm.value);
+    }
+    if (sampleCount.present) {
+      map['sample_count'] = Variable<int>(sampleCount.value);
+    }
+    if (coverageSeconds.present) {
+      map['coverage_seconds'] = Variable<int>(coverageSeconds.value);
+    }
+    if (sourceNames.present) {
+      map['source_names'] = Variable<String>(sourceNames.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(
+        $SessionHeartRatesTable.$converterstatus.toSql(status.value),
+      );
+    }
+    if (attempts.present) {
+      map['attempts'] = Variable<int>(attempts.value);
+    }
+    if (nextAttemptAt.present) {
+      map['next_attempt_at'] = Variable<DateTime>(nextAttemptAt.value);
+    }
+    if (fetchedAt.present) {
+      map['fetched_at'] = Variable<DateTime>(fetchedAt.value);
+    }
+    if (lastError.present) {
+      map['last_error'] = Variable<String>(lastError.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SessionHeartRatesCompanion(')
+          ..write('sessionId: $sessionId, ')
+          ..write('windowStart: $windowStart, ')
+          ..write('windowEnd: $windowEnd, ')
+          ..write('averageBpm: $averageBpm, ')
+          ..write('minBpm: $minBpm, ')
+          ..write('maxBpm: $maxBpm, ')
+          ..write('sampleCount: $sampleCount, ')
+          ..write('coverageSeconds: $coverageSeconds, ')
+          ..write('sourceNames: $sourceNames, ')
+          ..write('status: $status, ')
+          ..write('attempts: $attempts, ')
+          ..write('nextAttemptAt: $nextAttemptAt, ')
+          ..write('fetchedAt: $fetchedAt, ')
+          ..write('lastError: $lastError, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $HeartRateSamplesTable extends HeartRateSamples
+    with TableInfo<$HeartRateSamplesTable, HeartRateSampleRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $HeartRateSamplesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _sessionIdMeta = const VerificationMeta(
+    'sessionId',
+  );
+  @override
+  late final GeneratedColumn<String> sessionId = GeneratedColumn<String>(
+    'session_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES workout_sessions (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _timestampMeta = const VerificationMeta(
+    'timestamp',
+  );
+  @override
+  late final GeneratedColumn<DateTime> timestamp = GeneratedColumn<DateTime>(
+    'timestamp',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bpmMeta = const VerificationMeta('bpm');
+  @override
+  late final GeneratedColumn<int> bpm = GeneratedColumn<int>(
+    'bpm',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sourceNameMeta = const VerificationMeta(
+    'sourceName',
+  );
+  @override
+  late final GeneratedColumn<String> sourceName = GeneratedColumn<String>(
+    'source_name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _deviceModelMeta = const VerificationMeta(
+    'deviceModel',
+  );
+  @override
+  late final GeneratedColumn<String> deviceModel = GeneratedColumn<String>(
+    'device_model',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _externalIdMeta = const VerificationMeta(
+    'externalId',
+  );
+  @override
+  late final GeneratedColumn<String> externalId = GeneratedColumn<String>(
+    'external_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    sessionId,
+    timestamp,
+    bpm,
+    sourceName,
+    deviceModel,
+    externalId,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'heart_rate_samples';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<HeartRateSampleRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('session_id')) {
+      context.handle(
+        _sessionIdMeta,
+        sessionId.isAcceptableOrUnknown(data['session_id']!, _sessionIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sessionIdMeta);
+    }
+    if (data.containsKey('timestamp')) {
+      context.handle(
+        _timestampMeta,
+        timestamp.isAcceptableOrUnknown(data['timestamp']!, _timestampMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_timestampMeta);
+    }
+    if (data.containsKey('bpm')) {
+      context.handle(
+        _bpmMeta,
+        bpm.isAcceptableOrUnknown(data['bpm']!, _bpmMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bpmMeta);
+    }
+    if (data.containsKey('source_name')) {
+      context.handle(
+        _sourceNameMeta,
+        sourceName.isAcceptableOrUnknown(data['source_name']!, _sourceNameMeta),
+      );
+    }
+    if (data.containsKey('device_model')) {
+      context.handle(
+        _deviceModelMeta,
+        deviceModel.isAcceptableOrUnknown(
+          data['device_model']!,
+          _deviceModelMeta,
+        ),
+      );
+    }
+    if (data.containsKey('external_id')) {
+      context.handle(
+        _externalIdMeta,
+        externalId.isAcceptableOrUnknown(data['external_id']!, _externalIdMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  HeartRateSampleRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return HeartRateSampleRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      sessionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}session_id'],
+      )!,
+      timestamp: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}timestamp'],
+      )!,
+      bpm: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}bpm'],
+      )!,
+      sourceName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_name'],
+      ),
+      deviceModel: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}device_model'],
+      ),
+      externalId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}external_id'],
+      ),
+    );
+  }
+
+  @override
+  $HeartRateSamplesTable createAlias(String alias) {
+    return $HeartRateSamplesTable(attachedDatabase, alias);
+  }
+}
+
+class HeartRateSampleRow extends DataClass
+    implements Insertable<HeartRateSampleRow> {
+  final int id;
+  final String sessionId;
+  final DateTime timestamp;
+  final int bpm;
+  final String? sourceName;
+  final String? deviceModel;
+  final String? externalId;
+  const HeartRateSampleRow({
+    required this.id,
+    required this.sessionId,
+    required this.timestamp,
+    required this.bpm,
+    this.sourceName,
+    this.deviceModel,
+    this.externalId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['session_id'] = Variable<String>(sessionId);
+    map['timestamp'] = Variable<DateTime>(timestamp);
+    map['bpm'] = Variable<int>(bpm);
+    if (!nullToAbsent || sourceName != null) {
+      map['source_name'] = Variable<String>(sourceName);
+    }
+    if (!nullToAbsent || deviceModel != null) {
+      map['device_model'] = Variable<String>(deviceModel);
+    }
+    if (!nullToAbsent || externalId != null) {
+      map['external_id'] = Variable<String>(externalId);
+    }
+    return map;
+  }
+
+  HeartRateSamplesCompanion toCompanion(bool nullToAbsent) {
+    return HeartRateSamplesCompanion(
+      id: Value(id),
+      sessionId: Value(sessionId),
+      timestamp: Value(timestamp),
+      bpm: Value(bpm),
+      sourceName: sourceName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sourceName),
+      deviceModel: deviceModel == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deviceModel),
+      externalId: externalId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(externalId),
+    );
+  }
+
+  factory HeartRateSampleRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return HeartRateSampleRow(
+      id: serializer.fromJson<int>(json['id']),
+      sessionId: serializer.fromJson<String>(json['sessionId']),
+      timestamp: serializer.fromJson<DateTime>(json['timestamp']),
+      bpm: serializer.fromJson<int>(json['bpm']),
+      sourceName: serializer.fromJson<String?>(json['sourceName']),
+      deviceModel: serializer.fromJson<String?>(json['deviceModel']),
+      externalId: serializer.fromJson<String?>(json['externalId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'sessionId': serializer.toJson<String>(sessionId),
+      'timestamp': serializer.toJson<DateTime>(timestamp),
+      'bpm': serializer.toJson<int>(bpm),
+      'sourceName': serializer.toJson<String?>(sourceName),
+      'deviceModel': serializer.toJson<String?>(deviceModel),
+      'externalId': serializer.toJson<String?>(externalId),
+    };
+  }
+
+  HeartRateSampleRow copyWith({
+    int? id,
+    String? sessionId,
+    DateTime? timestamp,
+    int? bpm,
+    Value<String?> sourceName = const Value.absent(),
+    Value<String?> deviceModel = const Value.absent(),
+    Value<String?> externalId = const Value.absent(),
+  }) => HeartRateSampleRow(
+    id: id ?? this.id,
+    sessionId: sessionId ?? this.sessionId,
+    timestamp: timestamp ?? this.timestamp,
+    bpm: bpm ?? this.bpm,
+    sourceName: sourceName.present ? sourceName.value : this.sourceName,
+    deviceModel: deviceModel.present ? deviceModel.value : this.deviceModel,
+    externalId: externalId.present ? externalId.value : this.externalId,
+  );
+  HeartRateSampleRow copyWithCompanion(HeartRateSamplesCompanion data) {
+    return HeartRateSampleRow(
+      id: data.id.present ? data.id.value : this.id,
+      sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
+      timestamp: data.timestamp.present ? data.timestamp.value : this.timestamp,
+      bpm: data.bpm.present ? data.bpm.value : this.bpm,
+      sourceName: data.sourceName.present
+          ? data.sourceName.value
+          : this.sourceName,
+      deviceModel: data.deviceModel.present
+          ? data.deviceModel.value
+          : this.deviceModel,
+      externalId: data.externalId.present
+          ? data.externalId.value
+          : this.externalId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HeartRateSampleRow(')
+          ..write('id: $id, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('timestamp: $timestamp, ')
+          ..write('bpm: $bpm, ')
+          ..write('sourceName: $sourceName, ')
+          ..write('deviceModel: $deviceModel, ')
+          ..write('externalId: $externalId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    sessionId,
+    timestamp,
+    bpm,
+    sourceName,
+    deviceModel,
+    externalId,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is HeartRateSampleRow &&
+          other.id == this.id &&
+          other.sessionId == this.sessionId &&
+          other.timestamp == this.timestamp &&
+          other.bpm == this.bpm &&
+          other.sourceName == this.sourceName &&
+          other.deviceModel == this.deviceModel &&
+          other.externalId == this.externalId);
+}
+
+class HeartRateSamplesCompanion extends UpdateCompanion<HeartRateSampleRow> {
+  final Value<int> id;
+  final Value<String> sessionId;
+  final Value<DateTime> timestamp;
+  final Value<int> bpm;
+  final Value<String?> sourceName;
+  final Value<String?> deviceModel;
+  final Value<String?> externalId;
+  const HeartRateSamplesCompanion({
+    this.id = const Value.absent(),
+    this.sessionId = const Value.absent(),
+    this.timestamp = const Value.absent(),
+    this.bpm = const Value.absent(),
+    this.sourceName = const Value.absent(),
+    this.deviceModel = const Value.absent(),
+    this.externalId = const Value.absent(),
+  });
+  HeartRateSamplesCompanion.insert({
+    this.id = const Value.absent(),
+    required String sessionId,
+    required DateTime timestamp,
+    required int bpm,
+    this.sourceName = const Value.absent(),
+    this.deviceModel = const Value.absent(),
+    this.externalId = const Value.absent(),
+  }) : sessionId = Value(sessionId),
+       timestamp = Value(timestamp),
+       bpm = Value(bpm);
+  static Insertable<HeartRateSampleRow> custom({
+    Expression<int>? id,
+    Expression<String>? sessionId,
+    Expression<DateTime>? timestamp,
+    Expression<int>? bpm,
+    Expression<String>? sourceName,
+    Expression<String>? deviceModel,
+    Expression<String>? externalId,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (sessionId != null) 'session_id': sessionId,
+      if (timestamp != null) 'timestamp': timestamp,
+      if (bpm != null) 'bpm': bpm,
+      if (sourceName != null) 'source_name': sourceName,
+      if (deviceModel != null) 'device_model': deviceModel,
+      if (externalId != null) 'external_id': externalId,
+    });
+  }
+
+  HeartRateSamplesCompanion copyWith({
+    Value<int>? id,
+    Value<String>? sessionId,
+    Value<DateTime>? timestamp,
+    Value<int>? bpm,
+    Value<String?>? sourceName,
+    Value<String?>? deviceModel,
+    Value<String?>? externalId,
+  }) {
+    return HeartRateSamplesCompanion(
+      id: id ?? this.id,
+      sessionId: sessionId ?? this.sessionId,
+      timestamp: timestamp ?? this.timestamp,
+      bpm: bpm ?? this.bpm,
+      sourceName: sourceName ?? this.sourceName,
+      deviceModel: deviceModel ?? this.deviceModel,
+      externalId: externalId ?? this.externalId,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (sessionId.present) {
+      map['session_id'] = Variable<String>(sessionId.value);
+    }
+    if (timestamp.present) {
+      map['timestamp'] = Variable<DateTime>(timestamp.value);
+    }
+    if (bpm.present) {
+      map['bpm'] = Variable<int>(bpm.value);
+    }
+    if (sourceName.present) {
+      map['source_name'] = Variable<String>(sourceName.value);
+    }
+    if (deviceModel.present) {
+      map['device_model'] = Variable<String>(deviceModel.value);
+    }
+    if (externalId.present) {
+      map['external_id'] = Variable<String>(externalId.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HeartRateSamplesCompanion(')
+          ..write('id: $id, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('timestamp: $timestamp, ')
+          ..write('bpm: $bpm, ')
+          ..write('sourceName: $sourceName, ')
+          ..write('deviceModel: $deviceModel, ')
+          ..write('externalId: $externalId')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -1942,6 +3256,11 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     this,
   );
   late final $AppSettingsTable appSettings = $AppSettingsTable(this);
+  late final $SessionHeartRatesTable sessionHeartRates =
+      $SessionHeartRatesTable(this);
+  late final $HeartRateSamplesTable heartRateSamples = $HeartRateSamplesTable(
+    this,
+  );
   late final Index idxWorkoutSessionsStartedAt = Index(
     'idx_workout_sessions_started_at',
     'CREATE INDEX idx_workout_sessions_started_at ON workout_sessions (started_at)',
@@ -1949,6 +3268,14 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final Index idxVacationPeriodsStartDate = Index(
     'idx_vacation_periods_start_date',
     'CREATE INDEX idx_vacation_periods_start_date ON vacation_periods (start_date)',
+  );
+  late final Index idxSessionHeartRatesStatusNextAttempt = Index(
+    'idx_session_heart_rates_status_next_attempt',
+    'CREATE INDEX idx_session_heart_rates_status_next_attempt ON session_heart_rates (status, next_attempt_at)',
+  );
+  late final Index idxHeartRateSamplesSessionTime = Index(
+    'idx_heart_rate_samples_session_time',
+    'CREATE INDEX idx_heart_rate_samples_session_time ON heart_rate_samples (session_id, timestamp)',
   );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -1961,9 +3288,30 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     streakStates,
     vacationPeriods,
     appSettings,
+    sessionHeartRates,
+    heartRateSamples,
     idxWorkoutSessionsStartedAt,
     idxVacationPeriodsStartDate,
+    idxSessionHeartRatesStatusNextAttempt,
+    idxHeartRateSamplesSessionTime,
   ];
+  @override
+  StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'workout_sessions',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('session_heart_rates', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'workout_sessions',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('heart_rate_samples', kind: UpdateKind.delete)],
+    ),
+  ]);
 }
 
 typedef $$WorkoutSessionsTableCreateCompanionBuilder =
@@ -1988,6 +3336,57 @@ typedef $$WorkoutSessionsTableUpdateCompanionBuilder =
       Value<String?> notes,
       Value<int> rowid,
     });
+
+final class $$WorkoutSessionsTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $WorkoutSessionsTable, WorkoutSession> {
+  $$WorkoutSessionsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static MultiTypedResultKey<$SessionHeartRatesTable, List<SessionHeartRateRow>>
+  _sessionHeartRatesRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.sessionHeartRates,
+        aliasName: 'workout_sessions__id__session_heart_rates__session_id',
+      );
+
+  $$SessionHeartRatesTableProcessedTableManager get sessionHeartRatesRefs {
+    final manager = $$SessionHeartRatesTableTableManager(
+      $_db,
+      $_db.sessionHeartRates,
+    ).filter((f) => f.sessionId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _sessionHeartRatesRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$HeartRateSamplesTable, List<HeartRateSampleRow>>
+  _heartRateSamplesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.heartRateSamples,
+    aliasName: 'workout_sessions__id__heart_rate_samples__session_id',
+  );
+
+  $$HeartRateSamplesTableProcessedTableManager get heartRateSamplesRefs {
+    final manager = $$HeartRateSamplesTableTableManager(
+      $_db,
+      $_db.heartRateSamples,
+    ).filter((f) => f.sessionId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _heartRateSamplesRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
 
 class $$WorkoutSessionsTableFilterComposer
     extends Composer<_$AppDatabase, $WorkoutSessionsTable> {
@@ -2037,6 +3436,56 @@ class $$WorkoutSessionsTableFilterComposer
     column: $table.notes,
     builder: (column) => ColumnFilters(column),
   );
+
+  Expression<bool> sessionHeartRatesRefs(
+    Expression<bool> Function($$SessionHeartRatesTableFilterComposer f) f,
+  ) {
+    final $$SessionHeartRatesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.sessionHeartRates,
+      getReferencedColumn: (t) => t.sessionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionHeartRatesTableFilterComposer(
+            $db: $db,
+            $table: $db.sessionHeartRates,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> heartRateSamplesRefs(
+    Expression<bool> Function($$HeartRateSamplesTableFilterComposer f) f,
+  ) {
+    final $$HeartRateSamplesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.heartRateSamples,
+      getReferencedColumn: (t) => t.sessionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HeartRateSamplesTableFilterComposer(
+            $db: $db,
+            $table: $db.heartRateSamples,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$WorkoutSessionsTableOrderingComposer
@@ -2115,6 +3564,57 @@ class $$WorkoutSessionsTableAnnotationComposer
 
   GeneratedColumn<String> get notes =>
       $composableBuilder(column: $table.notes, builder: (column) => column);
+
+  Expression<T> sessionHeartRatesRefs<T extends Object>(
+    Expression<T> Function($$SessionHeartRatesTableAnnotationComposer a) f,
+  ) {
+    final $$SessionHeartRatesTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.sessionHeartRates,
+          getReferencedColumn: (t) => t.sessionId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SessionHeartRatesTableAnnotationComposer(
+                $db: $db,
+                $table: $db.sessionHeartRates,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
+  Expression<T> heartRateSamplesRefs<T extends Object>(
+    Expression<T> Function($$HeartRateSamplesTableAnnotationComposer a) f,
+  ) {
+    final $$HeartRateSamplesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.heartRateSamples,
+      getReferencedColumn: (t) => t.sessionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HeartRateSamplesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.heartRateSamples,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$WorkoutSessionsTableTableManager
@@ -2128,16 +3628,12 @@ class $$WorkoutSessionsTableTableManager
           $$WorkoutSessionsTableAnnotationComposer,
           $$WorkoutSessionsTableCreateCompanionBuilder,
           $$WorkoutSessionsTableUpdateCompanionBuilder,
-          (
-            WorkoutSession,
-            BaseReferences<
-              _$AppDatabase,
-              $WorkoutSessionsTable,
-              WorkoutSession
-            >,
-          ),
+          (WorkoutSession, $$WorkoutSessionsTableReferences),
           WorkoutSession,
-          PrefetchHooks Function()
+          PrefetchHooks Function({
+            bool sessionHeartRatesRefs,
+            bool heartRateSamplesRefs,
+          })
         > {
   $$WorkoutSessionsTableTableManager(
     _$AppDatabase db,
@@ -2196,15 +3692,65 @@ class $$WorkoutSessionsTableTableManager
               .map(
                 (e) => (
                   e.readTable<$WorkoutSessionsTable, WorkoutSession>(table),
-                  BaseReferences<
-                    _$AppDatabase,
-                    $WorkoutSessionsTable,
-                    WorkoutSession
-                  >(db, table, e),
+                  $$WorkoutSessionsTableReferences(db, table, e),
                 ),
               )
               .toList(),
-          prefetchHooksCallback: null,
+          prefetchHooksCallback:
+              ({sessionHeartRatesRefs = false, heartRateSamplesRefs = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (sessionHeartRatesRefs) db.sessionHeartRates,
+                    if (heartRateSamplesRefs) db.heartRateSamples,
+                  ],
+                  addJoins: null,
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (sessionHeartRatesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          WorkoutSession,
+                          $WorkoutSessionsTable,
+                          SessionHeartRateRow,
+                          $SessionHeartRatesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$WorkoutSessionsTableReferences
+                              ._sessionHeartRatesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$WorkoutSessionsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).sessionHeartRatesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'session_id',
+                          typedResults: items,
+                        ),
+                      if (heartRateSamplesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          WorkoutSession,
+                          $WorkoutSessionsTable,
+                          HeartRateSampleRow,
+                          $HeartRateSamplesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$WorkoutSessionsTableReferences
+                              ._heartRateSamplesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$WorkoutSessionsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).heartRateSamplesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'session_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
         ),
       );
 }
@@ -2219,12 +3765,12 @@ typedef $$WorkoutSessionsTableProcessedTableManager =
       $$WorkoutSessionsTableAnnotationComposer,
       $$WorkoutSessionsTableCreateCompanionBuilder,
       $$WorkoutSessionsTableUpdateCompanionBuilder,
-      (
-        WorkoutSession,
-        BaseReferences<_$AppDatabase, $WorkoutSessionsTable, WorkoutSession>,
-      ),
+      (WorkoutSession, $$WorkoutSessionsTableReferences),
       WorkoutSession,
-      PrefetchHooks Function()
+      PrefetchHooks Function({
+        bool sessionHeartRatesRefs,
+        bool heartRateSamplesRefs,
+      })
     >;
 typedef $$DailyTotalsTableCreateCompanionBuilder =
     DailyTotalsCompanion Function({
@@ -3125,6 +4671,893 @@ typedef $$AppSettingsTableProcessedTableManager =
       AppSetting,
       PrefetchHooks Function()
     >;
+typedef $$SessionHeartRatesTableCreateCompanionBuilder =
+    SessionHeartRatesCompanion Function({
+      required String sessionId,
+      required DateTime windowStart,
+      required DateTime windowEnd,
+      Value<int?> averageBpm,
+      Value<int?> minBpm,
+      Value<int?> maxBpm,
+      Value<int> sampleCount,
+      Value<int> coverageSeconds,
+      Value<String?> sourceNames,
+      required HeartRateSyncStatus status,
+      Value<int> attempts,
+      Value<DateTime?> nextAttemptAt,
+      Value<DateTime?> fetchedAt,
+      Value<String?> lastError,
+      Value<int> rowid,
+    });
+typedef $$SessionHeartRatesTableUpdateCompanionBuilder =
+    SessionHeartRatesCompanion Function({
+      Value<String> sessionId,
+      Value<DateTime> windowStart,
+      Value<DateTime> windowEnd,
+      Value<int?> averageBpm,
+      Value<int?> minBpm,
+      Value<int?> maxBpm,
+      Value<int> sampleCount,
+      Value<int> coverageSeconds,
+      Value<String?> sourceNames,
+      Value<HeartRateSyncStatus> status,
+      Value<int> attempts,
+      Value<DateTime?> nextAttemptAt,
+      Value<DateTime?> fetchedAt,
+      Value<String?> lastError,
+      Value<int> rowid,
+    });
+
+final class $$SessionHeartRatesTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $SessionHeartRatesTable,
+          SessionHeartRateRow
+        > {
+  $$SessionHeartRatesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $WorkoutSessionsTable _sessionIdTable(_$AppDatabase db) => db
+      .workoutSessions
+      .createAlias('session_heart_rates__session_id__workout_sessions__id');
+
+  $$WorkoutSessionsTableProcessedTableManager get sessionId {
+    final $_column = $_itemColumn<String>('session_id')!;
+
+    final manager = $$WorkoutSessionsTableTableManager(
+      $_db,
+      $_db.workoutSessions,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_sessionIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$SessionHeartRatesTableFilterComposer
+    extends Composer<_$AppDatabase, $SessionHeartRatesTable> {
+  $$SessionHeartRatesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<DateTime> get windowStart => $composableBuilder(
+    column: $table.windowStart,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get windowEnd => $composableBuilder(
+    column: $table.windowEnd,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get averageBpm => $composableBuilder(
+    column: $table.averageBpm,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get minBpm => $composableBuilder(
+    column: $table.minBpm,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get maxBpm => $composableBuilder(
+    column: $table.maxBpm,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sampleCount => $composableBuilder(
+    column: $table.sampleCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get coverageSeconds => $composableBuilder(
+    column: $table.coverageSeconds,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceNames => $composableBuilder(
+    column: $table.sourceNames,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<
+    HeartRateSyncStatus,
+    HeartRateSyncStatus,
+    String
+  >
+  get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<int> get attempts => $composableBuilder(
+    column: $table.attempts,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get nextAttemptAt => $composableBuilder(
+    column: $table.nextAttemptAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get fetchedAt => $composableBuilder(
+    column: $table.fetchedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lastError => $composableBuilder(
+    column: $table.lastError,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$WorkoutSessionsTableFilterComposer get sessionId {
+    final $$WorkoutSessionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.workoutSessions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkoutSessionsTableFilterComposer(
+            $db: $db,
+            $table: $db.workoutSessions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SessionHeartRatesTableOrderingComposer
+    extends Composer<_$AppDatabase, $SessionHeartRatesTable> {
+  $$SessionHeartRatesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<DateTime> get windowStart => $composableBuilder(
+    column: $table.windowStart,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get windowEnd => $composableBuilder(
+    column: $table.windowEnd,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get averageBpm => $composableBuilder(
+    column: $table.averageBpm,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get minBpm => $composableBuilder(
+    column: $table.minBpm,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get maxBpm => $composableBuilder(
+    column: $table.maxBpm,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sampleCount => $composableBuilder(
+    column: $table.sampleCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get coverageSeconds => $composableBuilder(
+    column: $table.coverageSeconds,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceNames => $composableBuilder(
+    column: $table.sourceNames,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get attempts => $composableBuilder(
+    column: $table.attempts,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get nextAttemptAt => $composableBuilder(
+    column: $table.nextAttemptAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get fetchedAt => $composableBuilder(
+    column: $table.fetchedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lastError => $composableBuilder(
+    column: $table.lastError,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$WorkoutSessionsTableOrderingComposer get sessionId {
+    final $$WorkoutSessionsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.workoutSessions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkoutSessionsTableOrderingComposer(
+            $db: $db,
+            $table: $db.workoutSessions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SessionHeartRatesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SessionHeartRatesTable> {
+  $$SessionHeartRatesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<DateTime> get windowStart => $composableBuilder(
+    column: $table.windowStart,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get windowEnd =>
+      $composableBuilder(column: $table.windowEnd, builder: (column) => column);
+
+  GeneratedColumn<int> get averageBpm => $composableBuilder(
+    column: $table.averageBpm,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get minBpm =>
+      $composableBuilder(column: $table.minBpm, builder: (column) => column);
+
+  GeneratedColumn<int> get maxBpm =>
+      $composableBuilder(column: $table.maxBpm, builder: (column) => column);
+
+  GeneratedColumn<int> get sampleCount => $composableBuilder(
+    column: $table.sampleCount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get coverageSeconds => $composableBuilder(
+    column: $table.coverageSeconds,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get sourceNames => $composableBuilder(
+    column: $table.sourceNames,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<HeartRateSyncStatus, String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<int> get attempts =>
+      $composableBuilder(column: $table.attempts, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get nextAttemptAt => $composableBuilder(
+    column: $table.nextAttemptAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get fetchedAt =>
+      $composableBuilder(column: $table.fetchedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get lastError =>
+      $composableBuilder(column: $table.lastError, builder: (column) => column);
+
+  $$WorkoutSessionsTableAnnotationComposer get sessionId {
+    final $$WorkoutSessionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.workoutSessions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkoutSessionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.workoutSessions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SessionHeartRatesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SessionHeartRatesTable,
+          SessionHeartRateRow,
+          $$SessionHeartRatesTableFilterComposer,
+          $$SessionHeartRatesTableOrderingComposer,
+          $$SessionHeartRatesTableAnnotationComposer,
+          $$SessionHeartRatesTableCreateCompanionBuilder,
+          $$SessionHeartRatesTableUpdateCompanionBuilder,
+          (SessionHeartRateRow, $$SessionHeartRatesTableReferences),
+          SessionHeartRateRow,
+          PrefetchHooks Function({bool sessionId})
+        > {
+  $$SessionHeartRatesTableTableManager(
+    _$AppDatabase db,
+    $SessionHeartRatesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SessionHeartRatesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SessionHeartRatesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SessionHeartRatesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> sessionId = const Value.absent(),
+                Value<DateTime> windowStart = const Value.absent(),
+                Value<DateTime> windowEnd = const Value.absent(),
+                Value<int?> averageBpm = const Value.absent(),
+                Value<int?> minBpm = const Value.absent(),
+                Value<int?> maxBpm = const Value.absent(),
+                Value<int> sampleCount = const Value.absent(),
+                Value<int> coverageSeconds = const Value.absent(),
+                Value<String?> sourceNames = const Value.absent(),
+                Value<HeartRateSyncStatus> status = const Value.absent(),
+                Value<int> attempts = const Value.absent(),
+                Value<DateTime?> nextAttemptAt = const Value.absent(),
+                Value<DateTime?> fetchedAt = const Value.absent(),
+                Value<String?> lastError = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SessionHeartRatesCompanion(
+                sessionId: sessionId,
+                windowStart: windowStart,
+                windowEnd: windowEnd,
+                averageBpm: averageBpm,
+                minBpm: minBpm,
+                maxBpm: maxBpm,
+                sampleCount: sampleCount,
+                coverageSeconds: coverageSeconds,
+                sourceNames: sourceNames,
+                status: status,
+                attempts: attempts,
+                nextAttemptAt: nextAttemptAt,
+                fetchedAt: fetchedAt,
+                lastError: lastError,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String sessionId,
+                required DateTime windowStart,
+                required DateTime windowEnd,
+                Value<int?> averageBpm = const Value.absent(),
+                Value<int?> minBpm = const Value.absent(),
+                Value<int?> maxBpm = const Value.absent(),
+                Value<int> sampleCount = const Value.absent(),
+                Value<int> coverageSeconds = const Value.absent(),
+                Value<String?> sourceNames = const Value.absent(),
+                required HeartRateSyncStatus status,
+                Value<int> attempts = const Value.absent(),
+                Value<DateTime?> nextAttemptAt = const Value.absent(),
+                Value<DateTime?> fetchedAt = const Value.absent(),
+                Value<String?> lastError = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SessionHeartRatesCompanion.insert(
+                sessionId: sessionId,
+                windowStart: windowStart,
+                windowEnd: windowEnd,
+                averageBpm: averageBpm,
+                minBpm: minBpm,
+                maxBpm: maxBpm,
+                sampleCount: sampleCount,
+                coverageSeconds: coverageSeconds,
+                sourceNames: sourceNames,
+                status: status,
+                attempts: attempts,
+                nextAttemptAt: nextAttemptAt,
+                fetchedAt: fetchedAt,
+                lastError: lastError,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SessionHeartRatesTable, SessionHeartRateRow>(
+                    table,
+                  ),
+                  $$SessionHeartRatesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({sessionId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (sessionId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.sessionId,
+                        referencedTable: $$SessionHeartRatesTableReferences
+                            ._sessionIdTable(db),
+                        referencedColumn: $$SessionHeartRatesTableReferences
+                            ._sessionIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$SessionHeartRatesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SessionHeartRatesTable,
+      SessionHeartRateRow,
+      $$SessionHeartRatesTableFilterComposer,
+      $$SessionHeartRatesTableOrderingComposer,
+      $$SessionHeartRatesTableAnnotationComposer,
+      $$SessionHeartRatesTableCreateCompanionBuilder,
+      $$SessionHeartRatesTableUpdateCompanionBuilder,
+      (SessionHeartRateRow, $$SessionHeartRatesTableReferences),
+      SessionHeartRateRow,
+      PrefetchHooks Function({bool sessionId})
+    >;
+typedef $$HeartRateSamplesTableCreateCompanionBuilder =
+    HeartRateSamplesCompanion Function({
+      Value<int> id,
+      required String sessionId,
+      required DateTime timestamp,
+      required int bpm,
+      Value<String?> sourceName,
+      Value<String?> deviceModel,
+      Value<String?> externalId,
+    });
+typedef $$HeartRateSamplesTableUpdateCompanionBuilder =
+    HeartRateSamplesCompanion Function({
+      Value<int> id,
+      Value<String> sessionId,
+      Value<DateTime> timestamp,
+      Value<int> bpm,
+      Value<String?> sourceName,
+      Value<String?> deviceModel,
+      Value<String?> externalId,
+    });
+
+final class $$HeartRateSamplesTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $HeartRateSamplesTable,
+          HeartRateSampleRow
+        > {
+  $$HeartRateSamplesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $WorkoutSessionsTable _sessionIdTable(_$AppDatabase db) => db
+      .workoutSessions
+      .createAlias('heart_rate_samples__session_id__workout_sessions__id');
+
+  $$WorkoutSessionsTableProcessedTableManager get sessionId {
+    final $_column = $_itemColumn<String>('session_id')!;
+
+    final manager = $$WorkoutSessionsTableTableManager(
+      $_db,
+      $_db.workoutSessions,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_sessionIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$HeartRateSamplesTableFilterComposer
+    extends Composer<_$AppDatabase, $HeartRateSamplesTable> {
+  $$HeartRateSamplesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get timestamp => $composableBuilder(
+    column: $table.timestamp,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get bpm => $composableBuilder(
+    column: $table.bpm,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceName => $composableBuilder(
+    column: $table.sourceName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get deviceModel => $composableBuilder(
+    column: $table.deviceModel,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get externalId => $composableBuilder(
+    column: $table.externalId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$WorkoutSessionsTableFilterComposer get sessionId {
+    final $$WorkoutSessionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.workoutSessions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkoutSessionsTableFilterComposer(
+            $db: $db,
+            $table: $db.workoutSessions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$HeartRateSamplesTableOrderingComposer
+    extends Composer<_$AppDatabase, $HeartRateSamplesTable> {
+  $$HeartRateSamplesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get timestamp => $composableBuilder(
+    column: $table.timestamp,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get bpm => $composableBuilder(
+    column: $table.bpm,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceName => $composableBuilder(
+    column: $table.sourceName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get deviceModel => $composableBuilder(
+    column: $table.deviceModel,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get externalId => $composableBuilder(
+    column: $table.externalId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$WorkoutSessionsTableOrderingComposer get sessionId {
+    final $$WorkoutSessionsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.workoutSessions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkoutSessionsTableOrderingComposer(
+            $db: $db,
+            $table: $db.workoutSessions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$HeartRateSamplesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $HeartRateSamplesTable> {
+  $$HeartRateSamplesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get timestamp =>
+      $composableBuilder(column: $table.timestamp, builder: (column) => column);
+
+  GeneratedColumn<int> get bpm =>
+      $composableBuilder(column: $table.bpm, builder: (column) => column);
+
+  GeneratedColumn<String> get sourceName => $composableBuilder(
+    column: $table.sourceName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get deviceModel => $composableBuilder(
+    column: $table.deviceModel,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get externalId => $composableBuilder(
+    column: $table.externalId,
+    builder: (column) => column,
+  );
+
+  $$WorkoutSessionsTableAnnotationComposer get sessionId {
+    final $$WorkoutSessionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.workoutSessions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkoutSessionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.workoutSessions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$HeartRateSamplesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $HeartRateSamplesTable,
+          HeartRateSampleRow,
+          $$HeartRateSamplesTableFilterComposer,
+          $$HeartRateSamplesTableOrderingComposer,
+          $$HeartRateSamplesTableAnnotationComposer,
+          $$HeartRateSamplesTableCreateCompanionBuilder,
+          $$HeartRateSamplesTableUpdateCompanionBuilder,
+          (HeartRateSampleRow, $$HeartRateSamplesTableReferences),
+          HeartRateSampleRow,
+          PrefetchHooks Function({bool sessionId})
+        > {
+  $$HeartRateSamplesTableTableManager(
+    _$AppDatabase db,
+    $HeartRateSamplesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$HeartRateSamplesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$HeartRateSamplesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$HeartRateSamplesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> sessionId = const Value.absent(),
+                Value<DateTime> timestamp = const Value.absent(),
+                Value<int> bpm = const Value.absent(),
+                Value<String?> sourceName = const Value.absent(),
+                Value<String?> deviceModel = const Value.absent(),
+                Value<String?> externalId = const Value.absent(),
+              }) => HeartRateSamplesCompanion(
+                id: id,
+                sessionId: sessionId,
+                timestamp: timestamp,
+                bpm: bpm,
+                sourceName: sourceName,
+                deviceModel: deviceModel,
+                externalId: externalId,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String sessionId,
+                required DateTime timestamp,
+                required int bpm,
+                Value<String?> sourceName = const Value.absent(),
+                Value<String?> deviceModel = const Value.absent(),
+                Value<String?> externalId = const Value.absent(),
+              }) => HeartRateSamplesCompanion.insert(
+                id: id,
+                sessionId: sessionId,
+                timestamp: timestamp,
+                bpm: bpm,
+                sourceName: sourceName,
+                deviceModel: deviceModel,
+                externalId: externalId,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$HeartRateSamplesTable, HeartRateSampleRow>(
+                    table,
+                  ),
+                  $$HeartRateSamplesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({sessionId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (sessionId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.sessionId,
+                        referencedTable: $$HeartRateSamplesTableReferences
+                            ._sessionIdTable(db),
+                        referencedColumn: $$HeartRateSamplesTableReferences
+                            ._sessionIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$HeartRateSamplesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $HeartRateSamplesTable,
+      HeartRateSampleRow,
+      $$HeartRateSamplesTableFilterComposer,
+      $$HeartRateSamplesTableOrderingComposer,
+      $$HeartRateSamplesTableAnnotationComposer,
+      $$HeartRateSamplesTableCreateCompanionBuilder,
+      $$HeartRateSamplesTableUpdateCompanionBuilder,
+      (HeartRateSampleRow, $$HeartRateSamplesTableReferences),
+      HeartRateSampleRow,
+      PrefetchHooks Function({bool sessionId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -3141,4 +5574,8 @@ class $AppDatabaseManager {
       $$VacationPeriodsTableTableManager(_db, _db.vacationPeriods);
   $$AppSettingsTableTableManager get appSettings =>
       $$AppSettingsTableTableManager(_db, _db.appSettings);
+  $$SessionHeartRatesTableTableManager get sessionHeartRates =>
+      $$SessionHeartRatesTableTableManager(_db, _db.sessionHeartRates);
+  $$HeartRateSamplesTableTableManager get heartRateSamples =>
+      $$HeartRateSamplesTableTableManager(_db, _db.heartRateSamples);
 }

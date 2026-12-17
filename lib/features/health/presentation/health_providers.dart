@@ -1,10 +1,58 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../data/db/database_provider.dart';
+import '../../../data/repositories/workout_repository_provider.dart';
+import '../../settings/presentation/settings_providers.dart';
 import '../data/health_service.dart';
 import '../data/health_service_provider.dart';
+import '../data/heart_rate_sync_controller.dart';
+import '../data/session_health_repository.dart';
 import '../domain/health_availability.dart';
 import '../domain/health_connection_state.dart';
 import '../domain/health_read_access.dart';
+
+/// Injectable clock for health sync scheduling (overridden in tests).
+final healthClockProvider = Provider<DateTime Function()>(
+  (ref) => DateTime.now,
+);
+
+/// Database-backed access to imported heart-rate summaries and samples.
+final sessionHealthRepositoryProvider = Provider<SessionHealthRepository>((
+  ref,
+) {
+  return SessionHealthRepository(
+    ref.watch(databaseProvider),
+    now: ref.watch(healthClockProvider),
+  );
+});
+
+/// Foreground heart-rate sync orchestrator.
+final heartRateSyncControllerProvider = Provider<HeartRateSyncController>((
+  ref,
+) {
+  final clock = ref.watch(healthClockProvider);
+  return HeartRateSyncController(
+    repository: ref.watch(sessionHealthRepositoryProvider),
+    healthService: ref.watch(healthServiceProvider),
+    isEnabled: () => ref.read(healthEnabledProvider),
+    readHeartRateEnabled: () => ref.read(healthReadHeartRateProvider),
+    backfillDays: () => ref.read(healthBackfillDaysProvider),
+    now: clock,
+    onSynced: (at) {
+      ref.read(healthLastSyncAtProvider.notifier).set(at);
+      ref.read(healthConnectionProvider.notifier).markDataSeen(at);
+      final repo = ref.read(workoutRepositoryProvider);
+      unawaited(
+        repo.saveSetting(
+          PrefKeys.healthLastSyncAt,
+          at.toUtc().toIso8601String(),
+        ),
+      );
+    },
+  );
+});
 
 /// Platform connection snapshot, refreshed on settings open, app resume, and
 /// after permission requests.

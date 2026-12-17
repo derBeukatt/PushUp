@@ -35,14 +35,20 @@ void main() {
         final endedAt = DateTime.now();
         final startedAt = endedAt.subtract(const Duration(minutes: 2));
 
-        await repo.saveCompletedSession(
+        final saved = await repo.saveCompletedSession(
           startedAt: startedAt,
           endedAt: endedAt,
           repCount: 20,
         );
 
+        expect(saved.repCount, 20);
+        expect(saved.startedAt, startedAt);
+        expect(saved.endedAt, endedAt);
+        expect(saved.id, isNotEmpty);
+
         final sessions = await db.select(db.workoutSessions).get();
         expect(sessions, hasLength(1));
+        expect(sessions.single.id, saved.id);
         expect(sessions.single.repCount, 20);
         expect(sessions.single.durationSeconds, 120);
 

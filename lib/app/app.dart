@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../features/health/presentation/health_providers.dart';
+import '../features/settings/presentation/settings_providers.dart';
 import 'bootstrap.dart';
 import 'router/app_router.dart';
 import 'theme/app_theme.dart';
@@ -36,17 +40,60 @@ class PushUpApp extends ConsumerWidget {
       ),
       data: (_) {
         final router = ref.watch(routerProvider);
-        return MaterialApp.router(
-          title: 'PushUp Tracker',
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.light(),
-          darkTheme: AppTheme.dark(),
-          themeMode: themeMode,
-          routerConfig: router,
+        return _HealthLifecycleListener(
+          child: MaterialApp.router(
+            title: 'PushUp Tracker',
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.light(),
+            darkTheme: AppTheme.dark(),
+            themeMode: themeMode,
+            routerConfig: router,
+          ),
         );
       },
     );
   }
+}
+
+/// Refreshes health connection state and triggers debounced background sync
+/// retries when the app returns to the foreground.
+class _HealthLifecycleListener extends ConsumerStatefulWidget {
+  const _HealthLifecycleListener({required this.child});
+
+  final Widget child;
+
+  @override
+  ConsumerState<_HealthLifecycleListener> createState() =>
+      _HealthLifecycleListenerState();
+}
+
+class _HealthLifecycleListenerState
+    extends ConsumerState<_HealthLifecycleListener>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    unawaited(ref.read(healthConnectionProvider.notifier).refresh());
+    if (ref.read(healthEnabledProvider) &&
+        ref.read(healthReadHeartRateProvider)) {
+      unawaited(ref.read(heartRateSyncControllerProvider).onAppResume());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class _BootstrapScreen extends StatelessWidget {

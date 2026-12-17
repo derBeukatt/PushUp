@@ -440,10 +440,13 @@ void main() {
     final saved = await container
         .read(repDetectorProvider.notifier)
         .finishAndSave();
-    expect(saved, isTrue);
+    expect(saved, isNotNull);
+    expect(saved!.repCount, 12);
+    expect(saved.id, isNotEmpty);
 
     final sessions = await database.select(database.workoutSessions).get();
     expect(sessions, hasLength(1));
     expect(sessions.single.repCount, 12);
+    expect(sessions.single.id, saved.id);
   });
 }

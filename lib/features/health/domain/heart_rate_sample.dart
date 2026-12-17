@@ -31,3 +31,20 @@ class HeartRateSample {
   String toString() =>
       'HeartRateSample(at: $at, bpm: $bpm, source: $sourceName)';
 }
+
+/// Friendly display label for the sample's device or source app.
+String friendlyHeartRateSource(HeartRateSample sample) {
+  final device = sample.deviceModel?.trim();
+  if (device != null && device.isNotEmpty) {
+    if (device.toLowerCase() == 'watch') return 'Apple Watch';
+    return device;
+  }
+  final source = sample.sourceName?.trim();
+  if (source != null && source.isNotEmpty) {
+    final lower = source.toLowerCase();
+    if (lower.contains('com.apple.health')) return 'Apple Health';
+    if (lower.contains('com.google.android.apps.fitness')) return 'Google Fit';
+    return source;
+  }
+  return 'Unknown source';
+}

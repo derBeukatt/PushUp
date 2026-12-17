@@ -4,6 +4,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../health/presentation/health_providers.dart';
 import '../domain/rep_counting_mode.dart';
 import '../domain/rep_detector.dart';
 import '../domain/voice_session_state.dart';
@@ -205,11 +206,19 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
                 final saved = await ref
                     .read(repDetectorProvider.notifier)
                     .finishAndSave();
+                if (saved != null) {
+                  // Never block completion/navigation on health work.
+                  unawaited(
+                    ref.read(heartRateSyncControllerProvider).enqueue(saved),
+                  );
+                }
                 if (!context.mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(
-                      saved ? 'Workout saved.' : 'Workout discarded (no reps).',
+                      saved != null
+                          ? 'Workout saved.'
+                          : 'Workout discarded (no reps).',
                     ),
                   ),
                 );

@@ -12,6 +12,7 @@ import '../../domain/services/goal_progress_calculator.dart';
 import '../../domain/services/streak_calculator.dart';
 import '../../domain/models/goal_progress.dart';
 import '../../domain/services/vacation_calendar.dart' as domain;
+import '../../features/health/data/session_health_repository.dart';
 import '../db/app_database.dart';
 
 /// No goal is configured by default; the user sets one explicitly.
@@ -124,19 +125,42 @@ class WorkoutRepository {
     });
   }
 
+  WorkoutSessionRecord _mapSession(
+    WorkoutSession row,
+    SessionHeartRateRow? health,
+  ) {
+    return WorkoutSessionRecord(
+      id: row.id,
+      completedAt: row.endedAt,
+      repCount: row.repCount,
+      status: row.status,
+      startedAt: row.startedAt,
+      durationSeconds: row.durationSeconds,
+      heartRate: health == null ? null : heartRateSummaryFromRow(health),
+    );
+  }
+
   Stream<List<WorkoutSessionRecord>> watchRecentSessions({int limit = 20}) {
-    final query = _db.select(_db.workoutSessions)
-      ..where((t) => t.status.equalsValue(WorkoutSessionStatus.completed))
-      ..orderBy([(t) => OrderingTerm.desc(t.endedAt)])
-      ..limit(limit);
+    final query =
+        _db.select(_db.workoutSessions).join([
+            leftOuterJoin(
+              _db.sessionHeartRates,
+              _db.sessionHeartRates.sessionId.equalsExp(_db.workoutSessions.id),
+            ),
+          ])
+          ..where(
+            _db.workoutSessions.status.equalsValue(
+              WorkoutSessionStatus.completed,
+            ),
+          )
+          ..orderBy([OrderingTerm.desc(_db.workoutSessions.endedAt)])
+          ..limit(limit);
     return query.watch().map(
       (rows) => rows
           .map(
-            (r) => WorkoutSessionRecord(
-              id: r.id,
-              completedAt: r.endedAt,
-              repCount: r.repCount,
-              status: r.status,
+            (r) => _mapSession(
+              r.readTable(_db.workoutSessions),
+              r.readTableOrNull(_db.sessionHeartRates),
             ),
           )
           .toList(),
@@ -372,20 +396,25 @@ class WorkoutRepository {
   }
 
   Future<List<WorkoutSessionRecord>> _allCompletedSessions() async {
-    final rows =
-        await (_db.select(_db.workoutSessions)
-              ..where(
-                (t) => t.status.equalsValue(WorkoutSessionStatus.completed),
-              )
-              ..orderBy([(t) => OrderingTerm.desc(t.endedAt)]))
-            .get();
+    final query =
+        _db.select(_db.workoutSessions).join([
+            leftOuterJoin(
+              _db.sessionHeartRates,
+              _db.sessionHeartRates.sessionId.equalsExp(_db.workoutSessions.id),
+            ),
+          ])
+          ..where(
+            _db.workoutSessions.status.equalsValue(
+              WorkoutSessionStatus.completed,
+            ),
+          )
+          ..orderBy([OrderingTerm.desc(_db.workoutSessions.endedAt)]);
+    final rows = await query.get();
     return rows
         .map(
-          (r) => WorkoutSessionRecord(
-            id: r.id,
-            completedAt: r.endedAt,
-            repCount: r.repCount,
-            status: r.status,
+          (r) => _mapSession(
+            r.readTable(_db.workoutSessions),
+            r.readTableOrNull(_db.sessionHeartRates),
           ),
         )
         .toList();
@@ -409,7 +438,7 @@ class WorkoutRepository {
   }
 
   /// Saves a completed session and updates daily totals + streak in one transaction.
-  Future<void> saveCompletedSession({
+  Future<SavedWorkoutSession> saveCompletedSession({
     required DateTime startedAt,
     required DateTime endedAt,
     required int repCount,
@@ -438,6 +467,12 @@ class WorkoutRepository {
       await _recomputeDailyTotal(LocalDate.fromDateTime(endedAt));
       await _recomputeStreak();
     });
+    return SavedWorkoutSession(
+      id: id,
+      startedAt: startedAt,
+      endedAt: endedAt,
+      repCount: repCount,
+    );
   }
 
   Future<void> _recomputeDailyTotal(LocalDate day) async {

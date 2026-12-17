@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 
 import '../../../data/repositories/workout_repository_provider.dart';
+import '../../../domain/models/workout_session_record.dart';
 import '../../settings/presentation/settings_providers.dart';
 import '../domain/device_tilt_stabilizer.dart';
 import '../domain/face_metric.dart';
@@ -917,22 +918,21 @@ class RepDetectorNotifier extends Notifier<RepDetectorState> {
   }
 
   /// Finish the session and persist it if there is anything to save.
-  /// Returns true if a session was saved.
-  Future<bool> finishAndSave() async {
+  /// Returns the saved session, or null when nothing was saved.
+  Future<SavedWorkoutSession?> finishAndSave() async {
     final startedAt = state.sessionStartedAt;
     final reps = state.repCount;
     final wasActive = state.isSessionActive;
     await stopSession();
     if (!wasActive || startedAt == null || reps <= 0) {
-      return false;
+      return null;
     }
     final repo = ref.read(workoutRepositoryProvider);
-    await repo.saveCompletedSession(
+    return repo.saveCompletedSession(
       startedAt: startedAt,
       endedAt: DateTime.now(),
       repCount: reps,
     );
-    return true;
   }
 
   void _startMotionSensors() {
