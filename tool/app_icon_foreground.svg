@@ -5,32 +5,152 @@
       <stop offset="0.42" stop-color="#FF7A3F"/>
       <stop offset="1" stop-color="#E53F1B"/>
     </linearGradient>
-    <linearGradient id="figure" gradientUnits="userSpaceOnUse" x1="270" y1="400" x2="850" y2="760">
+    <linearGradient id="figure" gradientUnits="userSpaceOnUse" x1="280" y1="450" x2="900" y2="760">
       <stop offset="0" stop-color="#FFFFFF"/>
-      <stop offset="1" stop-color="#FFE8DC"/>
+      <stop offset="0.6" stop-color="#FFF6F0"/>
+      <stop offset="1" stop-color="#FFE0CE"/>
+    </linearGradient>
+    <linearGradient id="arm" gradientUnits="userSpaceOnUse" x1="410" y1="572" x2="466" y2="758">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#FFD7C0"/>
     </linearGradient>
   </defs>
 
-  <g transform="translate(512 512) scale(0.90) translate(-512 -500)">
+  <g transform="translate(512 512) scale(0.76) translate(-556.24 -529.34)">
     <circle cx="512" cy="500" r="330" fill="none" stroke="#FF6B35" stroke-opacity="0.34" stroke-width="74"/>
     <circle cx="512" cy="500" r="330" fill="none" stroke="url(#ring)" stroke-width="54"/>
 
     <path d="M196 758 H892" fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="20" stroke-linecap="round"/>
 
-    <g fill="none" stroke="url(#figure)" stroke-linecap="round" stroke-linejoin="round">
-      <circle cx="314" cy="470" r="72" stroke-width="48"/>
-      <path d="M354 516 C378 532 390 552 408 582" stroke-width="44"/>
+    <!-- Neck -->
+    <path fill="url(#figure)" d="
+      M 350 532
+      C 372 540 396 550 422 562
+      L 414 594
+      C 388 582 356 568 322 552
+      Z"/>
 
-      <path d="M408 582 C502 572 608 590 692 638 C728 658 750 680 758 714 C820 716 878 744 934 752 C948 754 956 750 960 744" stroke-width="82"/>
-
-      <path d="M398 590 C398 642 404 692 394 752" stroke-width="54"/>
-      <path d="M394 752 C414 758 436 758 454 752" stroke-width="42"/>
-      <path d="M432 604 C446 652 450 698 438 754" stroke-width="34" stroke-opacity="0.62"/>
+    <!-- Head: clean side profile with subtle ear -->
+    <g transform="translate(334 514) rotate(-9) scale(0.92)">
+      <path fill="url(#figure)" d="
+        M 4 -47
+        C 20 -47 33 -39 39 -24
+        C 44 -11 45 4 42 17
+        C 39 30 33 38 24 43
+        C 14 47 2 48 -8 44
+        C -16 41 -24 35 -28 27
+        C -30 23 -31 19 -30 16
+        C -28 13 -27 10 -29 7
+        C -31 5 -32 3 -34 2
+        C -36 1 -38 0 -39 -1
+        C -42 0 -44 -1 -44 -4
+        C -44 -7 -41 -11 -39 -15
+        C -38 -20 -38 -25 -37 -30
+        C -35 -39 -26 -47 -12 -48
+        C -6 -48 0 -47 4 -47
+        Z"/>
+      <path fill="#F3BDA2" fill-opacity="0.7" d="
+        M 20 -4
+        C 28 -5 34 2 33 11
+        C 32 19 26 23 19 22
+        C 24 18 27 13 27 7
+        C 27 2 24 -1 20 -4
+        Z"/>
     </g>
 
+    <!-- Unified torso, hip, leg, and foot silhouette -->
+    <path fill="url(#figure)" d="
+      M 398 556
+      C 432 534 474 538 512 556
+      C 548 574 580 592 612 606
+      C 640 615 668 622 694 640
+      C 716 652 738 658 762 668
+      C 776 672 786 662 800 664
+      C 822 670 844 684 858 695
+      C 868 689 877 690 884 698
+      C 889 706 891 718 894 732
+      C 897 743 899 752 898 756
+      C 897 759 894 758 890 758
+      L 878 758
+      C 868 750 860 738 854 724
+      C 850 713 846 704 836 698
+      C 826 692 812 692 798 694
+      C 782 696 760 698 744 696
+      C 724 694 706 690 688 694
+      C 674 698 658 700 644 696
+      C 618 690 594 674 570 660
+      C 542 644 510 634 476 618
+      C 448 606 422 588 404 568
+      Z"/>
+
+    <!-- Subtle underside shading for volume -->
+    <path fill="#E98057" fill-opacity="0.12" d="
+      M 412 590
+      C 444 602 476 614 508 628
+      C 540 642 568 656 594 670
+      C 612 680 630 688 650 690
+      C 632 692 610 686 590 676
+      C 562 662 534 648 502 634
+      C 472 620 442 608 410 596
+      Z"/>
+    <path fill="#E98057" fill-opacity="0.10" d="
+      M 700 684
+      C 728 686 754 688 778 688
+      C 800 688 822 694 840 704
+      C 826 700 804 696 780 696
+      C 754 696 726 694 700 692
+      Z"/>
+
+    <!-- Shadow beneath near arm -->
+    <path fill="#0E0704" fill-opacity="0.2" transform="translate(4 4)" d="
+      M 430 570
+      C 416 582 410 600 412 618
+      C 415 634 425 650 439 670
+      C 437 684 434 698 432 712
+      C 431 724 432 733 434 738
+      C 424 739 414 742 404 746
+      C 396 749 390 752 388 756
+      C 387 758 391 758 396 758
+      L 450 758
+      C 460 758 464 753 461 746
+      C 460 743 458 740 456 738
+      C 458 726 462 712 466 700
+      C 469 694 472 688 474 684
+      C 480 678 483 669 481 661
+      C 480 650 477 642 470 634
+      C 462 614 454 600 444 588
+      C 439 579 436 569 430 570
+      Z"/>
+
+    <!-- Near arm: deltoid, bent elbow, forearm, planted hand -->
+    <path fill="url(#arm)" d="
+      M 430 570
+      C 416 582 410 600 412 618
+      C 415 634 425 650 439 670
+      C 437 684 434 698 432 712
+      C 431 724 432 733 434 738
+      C 424 739 414 742 404 746
+      C 396 749 390 752 388 756
+      C 387 758 391 758 396 758
+      L 450 758
+      C 460 758 464 753 461 746
+      C 460 743 458 740 456 738
+      C 458 726 462 712 466 700
+      C 469 694 472 688 474 684
+      C 480 678 483 669 481 661
+      C 480 650 477 642 470 634
+      C 462 614 454 600 444 588
+      C 439 579 436 569 430 570
+      Z"/>
+
+    <!-- Subtle hand definition -->
+    <g fill="none" stroke="#EFB79B" stroke-width="2.4" stroke-opacity="0.55" stroke-linecap="round">
+      <path d="M 420 744 C 414 746 407 750 402 754"/>
+      <path d="M 408 748 C 402 750 396 753 392 756"/>
+    </g>
+
+    <!-- Restrained effort accents -->
     <g fill="none" stroke="#FFB877" stroke-linecap="round">
-      <path d="M249 458 L228 468 L248 478" stroke-width="12"/>
-      <circle cx="296" cy="448" r="7" fill="#FFB877" stroke="none"/>
       <path d="M536 406 C570 392 602 384 634 384" stroke-width="16" stroke-opacity="0.62"/>
       <path d="M584 448 C618 438 650 436 680 440" stroke-width="12" stroke-opacity="0.38"/>
     </g>
