@@ -275,6 +275,31 @@ void main() {
     expect(service.openSettingsCallCount, 1);
   });
 
+  testWidgets('iOS failed permission request explains HealthKit visibility', (
+    tester,
+  ) async {
+    final service = FakeHealthService(
+      kind: HealthProviderKind.appleHealth,
+      availability: HealthAvailability.available,
+      readAccess: HealthReadAccess.unknown,
+      requestedAccess: HealthReadAccess.denied,
+    );
+    await pumpSheet(tester, service, enabled: true, initialStep: 2);
+
+    await tester.tap(find.text('Allow Apple Health access'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Permission not granted'), findsOneWidget);
+    expect(
+      find.textContaining('did not complete the permission request'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('not listed in Health → Sharing → Apps'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('no heart rate found still allows continuing', (tester) async {
     final service = FakeHealthService(
       kind: HealthProviderKind.appleHealth,

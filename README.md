@@ -230,6 +230,25 @@ relevant settings or store page.
   export), and deployment target 15.0. HealthKit read authorization cannot be
   inferred from the permission sheet; the connection test and first successful
   read confirm it.
+### iOS troubleshooting
+
+PushUp Tracker only appears in the Health app or iOS Settings once a HealthKit
+authorization request has completed. If the setup sheet reports that Apple
+Health did not complete the permission request and the app is missing from
+**Health → Sharing → Apps**:
+
+1. Use a physical iPhone (Apple Health is not available in the Simulator).
+2. Open `ios/Runner.xcworkspace` in Xcode → **Runner → Signing &
+   Capabilities** and confirm **HealthKit** is enabled for the target and
+   provisioning profile. In the Apple Developer portal, enable HealthKit for
+   the App ID used to sign the build.
+3. Check the installed build's signed entitlements:
+   `codesign -d --entitlements :- <path-to-Runner.app>` must include
+   `com.apple.developer.healthkit = true`.
+4. Delete the app from the iPhone, rebuild/reinstall, and run health setup
+   again. The system permission sheet should list Heart Rate read access, and
+   PushUp Tracker should then appear in **Health → Sharing → Apps**.
+
 - Physical-device verification on iOS and Android is still required before
   release. See [docs/health_on_device_checklist.md](docs/health_on_device_checklist.md),
   [docs/health_release_notes.md](docs/health_release_notes.md), and

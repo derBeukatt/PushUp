@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Pushup Tracker</string>
+	<string>PushUp Tracker</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -31,13 +31,13 @@
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>PushUp Tracker can save completed push-up workouts to Apple Health.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Pushup Tracker uses the camera to detect your face and count push-up repetitions on-device. No video is recorded or uploaded.</string>
+	<string>PushUp Tracker uses the camera to detect your face and count push-up repetitions on-device. No video is recorded or uploaded.</string>
 	<key>NSMotionUsageDescription</key>
-	<string>Pushup Tracker uses motion sensors to ignore camera tilt while counting push-up repetitions.</string>
+	<string>PushUp Tracker uses motion sensors to ignore camera tilt while counting push-up repetitions.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Pushup Tracker listens to your voice to count push-up repetitions. Audio is processed by the system speech service and is not recorded or stored.</string>
+	<string>PushUp Tracker listens to your voice to count push-up repetitions. Audio is processed by the system speech service and is not recorded or stored.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Pushup Tracker uses speech recognition to turn the numbers you say into your rep count.</string>
+	<string>PushUp Tracker uses speech recognition to turn the numbers you say into your rep count.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

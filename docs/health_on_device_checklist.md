@@ -14,6 +14,9 @@ tester, and date for each platform.
 
 ## iOS (physical iPhone, iOS 15+)
 
+- [ ] Confirm the signed app contains `com.apple.developer.healthkit` and the
+      provisioning profile/App ID has HealthKit enabled; on a clean install,
+      the app should be named **PushUp Tracker** in system settings.
 - [ ] Fresh install with no HealthKit permission: launch the app and confirm no
       health prompt appears; Settings → Health shows set up/off state.
 - [ ] Open setup: value/privacy copy is shown, privacy policy link opens the

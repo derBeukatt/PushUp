@@ -682,9 +682,11 @@ class _HealthSetupSheetState extends ConsumerState<HealthSetupSheet> {
 
   String _permissionDeniedCopy(HealthProviderKind provider) {
     if (provider == HealthProviderKind.appleHealth) {
-      return 'Heart-rate access was not granted. You can enable it in Health '
-          '→ Sharing → Apps → PushUp Tracker. PushUp Tracker will not ask '
-          'again automatically.';
+      return 'Apple Health did not complete the permission request. If '
+          'PushUp Tracker is not listed in Health → Sharing → Apps, make '
+          'sure this build has the HealthKit capability and reinstall it, '
+          'then tap Try again. Otherwise enable Heart rate in Health → '
+          'Sharing → Apps → PushUp Tracker.';
     }
     return 'Heart-rate access was not granted. Open Health Connect → App '
         'permissions → PushUp Tracker and allow Heart rate. PushUp Tracker '
