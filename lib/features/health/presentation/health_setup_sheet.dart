@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../data/repositories/workout_repository_provider.dart';
+import '../../settings/presentation/privacy_policy_screen.dart';
 import '../../settings/presentation/settings_providers.dart';
 import '../data/health_service.dart';
 import '../data/health_service_provider.dart';
@@ -185,10 +186,12 @@ class _HealthSetupSheetState extends ConsumerState<HealthSetupSheet> {
   }
 
   void _triggerAutoSync() {
-    if (!ref.read(healthEnabledProvider) ||
-        !ref.read(healthReadHeartRateProvider)) {
-      return;
+    final enabled = ref.read(healthEnabledProvider);
+    if (!enabled) return;
+    if (ref.read(healthWriteWorkoutsProvider)) {
+      unawaited(ref.read(workoutExportControllerProvider).processDue());
     }
+    if (!ref.read(healthReadHeartRateProvider)) return;
     final controller = ref.read(heartRateSyncControllerProvider);
     final days = ref.read(healthBackfillDaysProvider);
     unawaited(() async {
@@ -310,8 +313,7 @@ class _HealthSetupSheetState extends ConsumerState<HealthSetupSheet> {
     final provider = connection?.provider ?? HealthProviderKind.appleHealth;
     final writeDenied =
         readResult == HealthReadAccess.denied ||
-        (provider == HealthProviderKind.healthConnect &&
-            connection?.workoutWriteGranted == false);
+        connection?.workoutWriteGranted == false;
 
     if (writeDenied) {
       ref.read(healthWriteWorkoutsProvider.notifier).set(false);
@@ -434,7 +436,20 @@ class _HealthSetupSheetState extends ConsumerState<HealthSetupSheet> {
               'being retired; Health Connect is the supported platform.',
         ),
       ],
-      const SizedBox(height: 20),
+      const SizedBox(height: 8),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const PrivacyPolicyScreen(),
+            ),
+          ),
+          icon: const Icon(Icons.privacy_tip_outlined, size: 18),
+          label: const Text('Read privacy policy'),
+        ),
+      ),
+      const SizedBox(height: 12),
       FilledButton(
         onPressed: _acceptValuePrivacy,
         child: const Text('Continue'),
@@ -833,7 +848,11 @@ class _HealthSetupSheetState extends ConsumerState<HealthSetupSheet> {
         secondary: Icon(Icons.upload_rounded, color: colors.primary),
         title: Text(provider.writeToggleLabel),
         subtitle: Text(
-          'Optional. Adds completed push-ups to ${provider.label}.',
+          provider == HealthProviderKind.appleHealth
+              ? 'Optional. Saves completed workouts as functional strength '
+                    'training in Apple Health. Does not add heart-rate data.'
+              : 'Optional. Saves completed workouts as strength training in '
+                    'Health Connect. Does not add heart-rate data.',
         ),
         value: writeWorkouts,
         onChanged: _writeUpdating ? null : _setWriteWorkouts,

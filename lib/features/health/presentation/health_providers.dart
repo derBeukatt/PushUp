@@ -9,6 +9,8 @@ import '../data/health_service.dart';
 import '../data/health_service_provider.dart';
 import '../data/heart_rate_sync_controller.dart';
 import '../data/session_health_repository.dart';
+import '../data/workout_export_controller.dart';
+import '../data/workout_export_repository.dart';
 import '../domain/health_availability.dart';
 import '../domain/health_connection_state.dart';
 import '../domain/health_read_access.dart';
@@ -56,6 +58,40 @@ final heartRateSyncControllerProvider = Provider<HeartRateSyncController>((
     onSynced: (at) {
       ref.read(healthLastSyncAtProvider.notifier).set(at);
       ref.read(healthConnectionProvider.notifier).markDataSeen(at);
+      final repo = ref.read(workoutRepositoryProvider);
+      unawaited(
+        repo.saveSetting(
+          PrefKeys.healthLastSyncAt,
+          at.toUtc().toIso8601String(),
+        ),
+      );
+    },
+  );
+});
+
+/// Database-backed status for optional workout export.
+final workoutExportRepositoryProvider = Provider<WorkoutExportRepository>((
+  ref,
+) {
+  return WorkoutExportRepository(
+    ref.watch(databaseProvider),
+    now: ref.watch(healthClockProvider),
+  );
+});
+
+/// Foreground retry orchestration for optional workout export.
+final workoutExportControllerProvider = Provider<WorkoutExportController>((
+  ref,
+) {
+  final clock = ref.watch(healthClockProvider);
+  return WorkoutExportController(
+    repository: ref.watch(workoutExportRepositoryProvider),
+    healthService: ref.watch(healthServiceProvider),
+    isEnabled: () => ref.read(healthEnabledProvider),
+    writeWorkouts: () => ref.read(healthWriteWorkoutsProvider),
+    now: clock,
+    onExported: (at) {
+      ref.read(healthLastSyncAtProvider.notifier).set(at);
       final repo = ref.read(workoutRepositoryProvider);
       unawaited(
         repo.saveSetting(

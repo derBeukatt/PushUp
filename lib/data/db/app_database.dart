@@ -3,6 +3,7 @@ import 'package:drift_flutter/drift_flutter.dart';
 
 import '../../domain/models/enums.dart';
 import '../../features/health/domain/heart_rate_sync_status.dart';
+import '../../features/health/domain/workout_export_status.dart';
 
 part 'app_database.g.dart';
 
@@ -129,6 +130,27 @@ class HeartRateSamples extends Table {
   TextColumn get externalId => text().nullable()();
 }
 
+/// Idempotent export bookkeeping for completed workouts written back to the
+/// health platform. One row per attempted workout; existing rows are promoted
+/// to `written` after a successful platform write.
+@TableIndex(
+  name: 'idx_session_workout_exports_status_next_attempt',
+  columns: {#status, #nextAttemptAt},
+)
+@DataClassName('SessionWorkoutExportRow')
+class SessionWorkoutExports extends Table {
+  TextColumn get sessionId =>
+      text().references(WorkoutSessions, #id, onDelete: KeyAction.cascade)();
+  TextColumn get status => textEnum<WorkoutExportStatus>()();
+  IntColumn get attempts => integer().withDefault(const Constant(0))();
+  DateTimeColumn get nextAttemptAt => dateTime().nullable()();
+  DateTimeColumn get exportedAt => dateTime().nullable()();
+  TextColumn get lastError => text().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {sessionId};
+}
+
 @DriftDatabase(
   tables: [
     WorkoutSessions,
@@ -139,6 +161,7 @@ class HeartRateSamples extends Table {
     AppSettings,
     SessionHeartRates,
     HeartRateSamples,
+    SessionWorkoutExports,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -148,7 +171,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -166,6 +189,10 @@ class AppDatabase extends _$AppDatabase {
         await migrator.createTable(heartRateSamples);
         await migrator.createIndex(idxSessionHeartRatesStatusNextAttempt);
         await migrator.createIndex(idxHeartRateSamplesSessionTime);
+      }
+      if (from < 3) {
+        await migrator.createTable(sessionWorkoutExports);
+        await migrator.createIndex(idxSessionWorkoutExportsStatusNextAttempt);
       }
     },
   );

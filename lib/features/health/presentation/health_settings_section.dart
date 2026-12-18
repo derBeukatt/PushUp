@@ -177,6 +177,9 @@ class _HealthSettingsSectionState extends ConsumerState<HealthSettingsSection>
 
     final controller = ref.read(heartRateSyncControllerProvider);
     try {
+      if (ref.read(healthWriteWorkoutsProvider)) {
+        unawaited(ref.read(workoutExportControllerProvider).processDue());
+      }
       final processed = await controller.syncNow(
         onProgress: (done, total) {
           if (!mounted) return;

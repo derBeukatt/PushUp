@@ -3243,6 +3243,458 @@ class HeartRateSamplesCompanion extends UpdateCompanion<HeartRateSampleRow> {
   }
 }
 
+class $SessionWorkoutExportsTable extends SessionWorkoutExports
+    with TableInfo<$SessionWorkoutExportsTable, SessionWorkoutExportRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SessionWorkoutExportsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _sessionIdMeta = const VerificationMeta(
+    'sessionId',
+  );
+  @override
+  late final GeneratedColumn<String> sessionId = GeneratedColumn<String>(
+    'session_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES workout_sessions (id) ON DELETE CASCADE',
+    ),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<WorkoutExportStatus, String>
+  status =
+      GeneratedColumn<String>(
+        'status',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<WorkoutExportStatus>(
+        $SessionWorkoutExportsTable.$converterstatus,
+      );
+  static const VerificationMeta _attemptsMeta = const VerificationMeta(
+    'attempts',
+  );
+  @override
+  late final GeneratedColumn<int> attempts = GeneratedColumn<int>(
+    'attempts',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _nextAttemptAtMeta = const VerificationMeta(
+    'nextAttemptAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> nextAttemptAt =
+      GeneratedColumn<DateTime>(
+        'next_attempt_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _exportedAtMeta = const VerificationMeta(
+    'exportedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> exportedAt = GeneratedColumn<DateTime>(
+    'exported_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastErrorMeta = const VerificationMeta(
+    'lastError',
+  );
+  @override
+  late final GeneratedColumn<String> lastError = GeneratedColumn<String>(
+    'last_error',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    sessionId,
+    status,
+    attempts,
+    nextAttemptAt,
+    exportedAt,
+    lastError,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'session_workout_exports';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SessionWorkoutExportRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('session_id')) {
+      context.handle(
+        _sessionIdMeta,
+        sessionId.isAcceptableOrUnknown(data['session_id']!, _sessionIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sessionIdMeta);
+    }
+    if (data.containsKey('attempts')) {
+      context.handle(
+        _attemptsMeta,
+        attempts.isAcceptableOrUnknown(data['attempts']!, _attemptsMeta),
+      );
+    }
+    if (data.containsKey('next_attempt_at')) {
+      context.handle(
+        _nextAttemptAtMeta,
+        nextAttemptAt.isAcceptableOrUnknown(
+          data['next_attempt_at']!,
+          _nextAttemptAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('exported_at')) {
+      context.handle(
+        _exportedAtMeta,
+        exportedAt.isAcceptableOrUnknown(data['exported_at']!, _exportedAtMeta),
+      );
+    }
+    if (data.containsKey('last_error')) {
+      context.handle(
+        _lastErrorMeta,
+        lastError.isAcceptableOrUnknown(data['last_error']!, _lastErrorMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {sessionId};
+  @override
+  SessionWorkoutExportRow map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SessionWorkoutExportRow(
+      sessionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}session_id'],
+      )!,
+      status: $SessionWorkoutExportsTable.$converterstatus.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}status'],
+        )!,
+      ),
+      attempts: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}attempts'],
+      )!,
+      nextAttemptAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}next_attempt_at'],
+      ),
+      exportedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}exported_at'],
+      ),
+      lastError: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_error'],
+      ),
+    );
+  }
+
+  @override
+  $SessionWorkoutExportsTable createAlias(String alias) {
+    return $SessionWorkoutExportsTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<WorkoutExportStatus, String, String>
+  $converterstatus = const EnumNameConverter<WorkoutExportStatus>(
+    WorkoutExportStatus.values,
+  );
+}
+
+class SessionWorkoutExportRow extends DataClass
+    implements Insertable<SessionWorkoutExportRow> {
+  final String sessionId;
+  final WorkoutExportStatus status;
+  final int attempts;
+  final DateTime? nextAttemptAt;
+  final DateTime? exportedAt;
+  final String? lastError;
+  const SessionWorkoutExportRow({
+    required this.sessionId,
+    required this.status,
+    required this.attempts,
+    this.nextAttemptAt,
+    this.exportedAt,
+    this.lastError,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['session_id'] = Variable<String>(sessionId);
+    {
+      map['status'] = Variable<String>(
+        $SessionWorkoutExportsTable.$converterstatus.toSql(status),
+      );
+    }
+    map['attempts'] = Variable<int>(attempts);
+    if (!nullToAbsent || nextAttemptAt != null) {
+      map['next_attempt_at'] = Variable<DateTime>(nextAttemptAt);
+    }
+    if (!nullToAbsent || exportedAt != null) {
+      map['exported_at'] = Variable<DateTime>(exportedAt);
+    }
+    if (!nullToAbsent || lastError != null) {
+      map['last_error'] = Variable<String>(lastError);
+    }
+    return map;
+  }
+
+  SessionWorkoutExportsCompanion toCompanion(bool nullToAbsent) {
+    return SessionWorkoutExportsCompanion(
+      sessionId: Value(sessionId),
+      status: Value(status),
+      attempts: Value(attempts),
+      nextAttemptAt: nextAttemptAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(nextAttemptAt),
+      exportedAt: exportedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(exportedAt),
+      lastError: lastError == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastError),
+    );
+  }
+
+  factory SessionWorkoutExportRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SessionWorkoutExportRow(
+      sessionId: serializer.fromJson<String>(json['sessionId']),
+      status: $SessionWorkoutExportsTable.$converterstatus.fromJson(
+        serializer.fromJson<String>(json['status']),
+      ),
+      attempts: serializer.fromJson<int>(json['attempts']),
+      nextAttemptAt: serializer.fromJson<DateTime?>(json['nextAttemptAt']),
+      exportedAt: serializer.fromJson<DateTime?>(json['exportedAt']),
+      lastError: serializer.fromJson<String?>(json['lastError']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'sessionId': serializer.toJson<String>(sessionId),
+      'status': serializer.toJson<String>(
+        $SessionWorkoutExportsTable.$converterstatus.toJson(status),
+      ),
+      'attempts': serializer.toJson<int>(attempts),
+      'nextAttemptAt': serializer.toJson<DateTime?>(nextAttemptAt),
+      'exportedAt': serializer.toJson<DateTime?>(exportedAt),
+      'lastError': serializer.toJson<String?>(lastError),
+    };
+  }
+
+  SessionWorkoutExportRow copyWith({
+    String? sessionId,
+    WorkoutExportStatus? status,
+    int? attempts,
+    Value<DateTime?> nextAttemptAt = const Value.absent(),
+    Value<DateTime?> exportedAt = const Value.absent(),
+    Value<String?> lastError = const Value.absent(),
+  }) => SessionWorkoutExportRow(
+    sessionId: sessionId ?? this.sessionId,
+    status: status ?? this.status,
+    attempts: attempts ?? this.attempts,
+    nextAttemptAt: nextAttemptAt.present
+        ? nextAttemptAt.value
+        : this.nextAttemptAt,
+    exportedAt: exportedAt.present ? exportedAt.value : this.exportedAt,
+    lastError: lastError.present ? lastError.value : this.lastError,
+  );
+  SessionWorkoutExportRow copyWithCompanion(
+    SessionWorkoutExportsCompanion data,
+  ) {
+    return SessionWorkoutExportRow(
+      sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
+      status: data.status.present ? data.status.value : this.status,
+      attempts: data.attempts.present ? data.attempts.value : this.attempts,
+      nextAttemptAt: data.nextAttemptAt.present
+          ? data.nextAttemptAt.value
+          : this.nextAttemptAt,
+      exportedAt: data.exportedAt.present
+          ? data.exportedAt.value
+          : this.exportedAt,
+      lastError: data.lastError.present ? data.lastError.value : this.lastError,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SessionWorkoutExportRow(')
+          ..write('sessionId: $sessionId, ')
+          ..write('status: $status, ')
+          ..write('attempts: $attempts, ')
+          ..write('nextAttemptAt: $nextAttemptAt, ')
+          ..write('exportedAt: $exportedAt, ')
+          ..write('lastError: $lastError')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    sessionId,
+    status,
+    attempts,
+    nextAttemptAt,
+    exportedAt,
+    lastError,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SessionWorkoutExportRow &&
+          other.sessionId == this.sessionId &&
+          other.status == this.status &&
+          other.attempts == this.attempts &&
+          other.nextAttemptAt == this.nextAttemptAt &&
+          other.exportedAt == this.exportedAt &&
+          other.lastError == this.lastError);
+}
+
+class SessionWorkoutExportsCompanion
+    extends UpdateCompanion<SessionWorkoutExportRow> {
+  final Value<String> sessionId;
+  final Value<WorkoutExportStatus> status;
+  final Value<int> attempts;
+  final Value<DateTime?> nextAttemptAt;
+  final Value<DateTime?> exportedAt;
+  final Value<String?> lastError;
+  final Value<int> rowid;
+  const SessionWorkoutExportsCompanion({
+    this.sessionId = const Value.absent(),
+    this.status = const Value.absent(),
+    this.attempts = const Value.absent(),
+    this.nextAttemptAt = const Value.absent(),
+    this.exportedAt = const Value.absent(),
+    this.lastError = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SessionWorkoutExportsCompanion.insert({
+    required String sessionId,
+    required WorkoutExportStatus status,
+    this.attempts = const Value.absent(),
+    this.nextAttemptAt = const Value.absent(),
+    this.exportedAt = const Value.absent(),
+    this.lastError = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : sessionId = Value(sessionId),
+       status = Value(status);
+  static Insertable<SessionWorkoutExportRow> custom({
+    Expression<String>? sessionId,
+    Expression<String>? status,
+    Expression<int>? attempts,
+    Expression<DateTime>? nextAttemptAt,
+    Expression<DateTime>? exportedAt,
+    Expression<String>? lastError,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (sessionId != null) 'session_id': sessionId,
+      if (status != null) 'status': status,
+      if (attempts != null) 'attempts': attempts,
+      if (nextAttemptAt != null) 'next_attempt_at': nextAttemptAt,
+      if (exportedAt != null) 'exported_at': exportedAt,
+      if (lastError != null) 'last_error': lastError,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SessionWorkoutExportsCompanion copyWith({
+    Value<String>? sessionId,
+    Value<WorkoutExportStatus>? status,
+    Value<int>? attempts,
+    Value<DateTime?>? nextAttemptAt,
+    Value<DateTime?>? exportedAt,
+    Value<String?>? lastError,
+    Value<int>? rowid,
+  }) {
+    return SessionWorkoutExportsCompanion(
+      sessionId: sessionId ?? this.sessionId,
+      status: status ?? this.status,
+      attempts: attempts ?? this.attempts,
+      nextAttemptAt: nextAttemptAt ?? this.nextAttemptAt,
+      exportedAt: exportedAt ?? this.exportedAt,
+      lastError: lastError ?? this.lastError,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (sessionId.present) {
+      map['session_id'] = Variable<String>(sessionId.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(
+        $SessionWorkoutExportsTable.$converterstatus.toSql(status.value),
+      );
+    }
+    if (attempts.present) {
+      map['attempts'] = Variable<int>(attempts.value);
+    }
+    if (nextAttemptAt.present) {
+      map['next_attempt_at'] = Variable<DateTime>(nextAttemptAt.value);
+    }
+    if (exportedAt.present) {
+      map['exported_at'] = Variable<DateTime>(exportedAt.value);
+    }
+    if (lastError.present) {
+      map['last_error'] = Variable<String>(lastError.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SessionWorkoutExportsCompanion(')
+          ..write('sessionId: $sessionId, ')
+          ..write('status: $status, ')
+          ..write('attempts: $attempts, ')
+          ..write('nextAttemptAt: $nextAttemptAt, ')
+          ..write('exportedAt: $exportedAt, ')
+          ..write('lastError: $lastError, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -3261,6 +3713,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $HeartRateSamplesTable heartRateSamples = $HeartRateSamplesTable(
     this,
   );
+  late final $SessionWorkoutExportsTable sessionWorkoutExports =
+      $SessionWorkoutExportsTable(this);
   late final Index idxWorkoutSessionsStartedAt = Index(
     'idx_workout_sessions_started_at',
     'CREATE INDEX idx_workout_sessions_started_at ON workout_sessions (started_at)',
@@ -3277,6 +3731,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_heart_rate_samples_session_time',
     'CREATE INDEX idx_heart_rate_samples_session_time ON heart_rate_samples (session_id, timestamp)',
   );
+  late final Index idxSessionWorkoutExportsStatusNextAttempt = Index(
+    'idx_session_workout_exports_status_next_attempt',
+    'CREATE INDEX idx_session_workout_exports_status_next_attempt ON session_workout_exports (status, next_attempt_at)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -3290,10 +3748,12 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     appSettings,
     sessionHeartRates,
     heartRateSamples,
+    sessionWorkoutExports,
     idxWorkoutSessionsStartedAt,
     idxVacationPeriodsStartDate,
     idxSessionHeartRatesStatusNextAttempt,
     idxHeartRateSamplesSessionTime,
+    idxSessionWorkoutExportsStatusNextAttempt,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -3310,6 +3770,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('heart_rate_samples', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'workout_sessions',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('session_workout_exports', kind: UpdateKind.delete)],
     ),
   ]);
 }
@@ -3381,6 +3848,31 @@ final class $$WorkoutSessionsTableReferences
 
     final cache = $_typedResult.readTableOrNull(
       _heartRateSamplesRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<
+    $SessionWorkoutExportsTable,
+    List<SessionWorkoutExportRow>
+  >
+  _sessionWorkoutExportsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.sessionWorkoutExports,
+        aliasName: 'workout_sessions__id__session_workout_exports__session_id',
+      );
+
+  $$SessionWorkoutExportsTableProcessedTableManager
+  get sessionWorkoutExportsRefs {
+    final manager = $$SessionWorkoutExportsTableTableManager(
+      $_db,
+      $_db.sessionWorkoutExports,
+    ).filter((f) => f.sessionId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _sessionWorkoutExportsRefsTable($_db),
     );
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
@@ -3484,6 +3976,32 @@ class $$WorkoutSessionsTableFilterComposer
                 $removeJoinBuilderFromRootComposer,
           ),
     );
+    return f(composer);
+  }
+
+  Expression<bool> sessionWorkoutExportsRefs(
+    Expression<bool> Function($$SessionWorkoutExportsTableFilterComposer f) f,
+  ) {
+    final $$SessionWorkoutExportsTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.sessionWorkoutExports,
+          getReferencedColumn: (t) => t.sessionId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SessionWorkoutExportsTableFilterComposer(
+                $db: $db,
+                $table: $db.sessionWorkoutExports,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 }
@@ -3615,6 +4133,32 @@ class $$WorkoutSessionsTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> sessionWorkoutExportsRefs<T extends Object>(
+    Expression<T> Function($$SessionWorkoutExportsTableAnnotationComposer a) f,
+  ) {
+    final $$SessionWorkoutExportsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.sessionWorkoutExports,
+          getReferencedColumn: (t) => t.sessionId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SessionWorkoutExportsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.sessionWorkoutExports,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$WorkoutSessionsTableTableManager
@@ -3633,6 +4177,7 @@ class $$WorkoutSessionsTableTableManager
           PrefetchHooks Function({
             bool sessionHeartRatesRefs,
             bool heartRateSamplesRefs,
+            bool sessionWorkoutExportsRefs,
           })
         > {
   $$WorkoutSessionsTableTableManager(
@@ -3697,12 +4242,17 @@ class $$WorkoutSessionsTableTableManager
               )
               .toList(),
           prefetchHooksCallback:
-              ({sessionHeartRatesRefs = false, heartRateSamplesRefs = false}) {
+              ({
+                sessionHeartRatesRefs = false,
+                heartRateSamplesRefs = false,
+                sessionWorkoutExportsRefs = false,
+              }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (sessionHeartRatesRefs) db.sessionHeartRates,
                     if (heartRateSamplesRefs) db.heartRateSamples,
+                    if (sessionWorkoutExportsRefs) db.sessionWorkoutExports,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -3747,6 +4297,26 @@ class $$WorkoutSessionsTableTableManager
                           referencedColumn: 'session_id',
                           typedResults: items,
                         ),
+                      if (sessionWorkoutExportsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          WorkoutSession,
+                          $WorkoutSessionsTable,
+                          SessionWorkoutExportRow,
+                          $SessionWorkoutExportsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$WorkoutSessionsTableReferences
+                              ._sessionWorkoutExportsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$WorkoutSessionsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).sessionWorkoutExportsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'session_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -3770,6 +4340,7 @@ typedef $$WorkoutSessionsTableProcessedTableManager =
       PrefetchHooks Function({
         bool sessionHeartRatesRefs,
         bool heartRateSamplesRefs,
+        bool sessionWorkoutExportsRefs,
       })
     >;
 typedef $$DailyTotalsTableCreateCompanionBuilder =
@@ -5558,6 +6129,373 @@ typedef $$HeartRateSamplesTableProcessedTableManager =
       HeartRateSampleRow,
       PrefetchHooks Function({bool sessionId})
     >;
+typedef $$SessionWorkoutExportsTableCreateCompanionBuilder =
+    SessionWorkoutExportsCompanion Function({
+      required String sessionId,
+      required WorkoutExportStatus status,
+      Value<int> attempts,
+      Value<DateTime?> nextAttemptAt,
+      Value<DateTime?> exportedAt,
+      Value<String?> lastError,
+      Value<int> rowid,
+    });
+typedef $$SessionWorkoutExportsTableUpdateCompanionBuilder =
+    SessionWorkoutExportsCompanion Function({
+      Value<String> sessionId,
+      Value<WorkoutExportStatus> status,
+      Value<int> attempts,
+      Value<DateTime?> nextAttemptAt,
+      Value<DateTime?> exportedAt,
+      Value<String?> lastError,
+      Value<int> rowid,
+    });
+
+final class $$SessionWorkoutExportsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $SessionWorkoutExportsTable,
+          SessionWorkoutExportRow
+        > {
+  $$SessionWorkoutExportsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $WorkoutSessionsTable _sessionIdTable(_$AppDatabase db) => db
+      .workoutSessions
+      .createAlias('session_workout_exports__session_id__workout_sessions__id');
+
+  $$WorkoutSessionsTableProcessedTableManager get sessionId {
+    final $_column = $_itemColumn<String>('session_id')!;
+
+    final manager = $$WorkoutSessionsTableTableManager(
+      $_db,
+      $_db.workoutSessions,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_sessionIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$SessionWorkoutExportsTableFilterComposer
+    extends Composer<_$AppDatabase, $SessionWorkoutExportsTable> {
+  $$SessionWorkoutExportsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnWithTypeConverterFilters<
+    WorkoutExportStatus,
+    WorkoutExportStatus,
+    String
+  >
+  get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<int> get attempts => $composableBuilder(
+    column: $table.attempts,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get nextAttemptAt => $composableBuilder(
+    column: $table.nextAttemptAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get exportedAt => $composableBuilder(
+    column: $table.exportedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lastError => $composableBuilder(
+    column: $table.lastError,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$WorkoutSessionsTableFilterComposer get sessionId {
+    final $$WorkoutSessionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.workoutSessions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkoutSessionsTableFilterComposer(
+            $db: $db,
+            $table: $db.workoutSessions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SessionWorkoutExportsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SessionWorkoutExportsTable> {
+  $$SessionWorkoutExportsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get attempts => $composableBuilder(
+    column: $table.attempts,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get nextAttemptAt => $composableBuilder(
+    column: $table.nextAttemptAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get exportedAt => $composableBuilder(
+    column: $table.exportedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lastError => $composableBuilder(
+    column: $table.lastError,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$WorkoutSessionsTableOrderingComposer get sessionId {
+    final $$WorkoutSessionsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.workoutSessions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkoutSessionsTableOrderingComposer(
+            $db: $db,
+            $table: $db.workoutSessions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SessionWorkoutExportsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SessionWorkoutExportsTable> {
+  $$SessionWorkoutExportsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumnWithTypeConverter<WorkoutExportStatus, String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<int> get attempts =>
+      $composableBuilder(column: $table.attempts, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get nextAttemptAt => $composableBuilder(
+    column: $table.nextAttemptAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get exportedAt => $composableBuilder(
+    column: $table.exportedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get lastError =>
+      $composableBuilder(column: $table.lastError, builder: (column) => column);
+
+  $$WorkoutSessionsTableAnnotationComposer get sessionId {
+    final $$WorkoutSessionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.workoutSessions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkoutSessionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.workoutSessions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SessionWorkoutExportsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SessionWorkoutExportsTable,
+          SessionWorkoutExportRow,
+          $$SessionWorkoutExportsTableFilterComposer,
+          $$SessionWorkoutExportsTableOrderingComposer,
+          $$SessionWorkoutExportsTableAnnotationComposer,
+          $$SessionWorkoutExportsTableCreateCompanionBuilder,
+          $$SessionWorkoutExportsTableUpdateCompanionBuilder,
+          (SessionWorkoutExportRow, $$SessionWorkoutExportsTableReferences),
+          SessionWorkoutExportRow,
+          PrefetchHooks Function({bool sessionId})
+        > {
+  $$SessionWorkoutExportsTableTableManager(
+    _$AppDatabase db,
+    $SessionWorkoutExportsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SessionWorkoutExportsTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$SessionWorkoutExportsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$SessionWorkoutExportsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> sessionId = const Value.absent(),
+                Value<WorkoutExportStatus> status = const Value.absent(),
+                Value<int> attempts = const Value.absent(),
+                Value<DateTime?> nextAttemptAt = const Value.absent(),
+                Value<DateTime?> exportedAt = const Value.absent(),
+                Value<String?> lastError = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SessionWorkoutExportsCompanion(
+                sessionId: sessionId,
+                status: status,
+                attempts: attempts,
+                nextAttemptAt: nextAttemptAt,
+                exportedAt: exportedAt,
+                lastError: lastError,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String sessionId,
+                required WorkoutExportStatus status,
+                Value<int> attempts = const Value.absent(),
+                Value<DateTime?> nextAttemptAt = const Value.absent(),
+                Value<DateTime?> exportedAt = const Value.absent(),
+                Value<String?> lastError = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SessionWorkoutExportsCompanion.insert(
+                sessionId: sessionId,
+                status: status,
+                attempts: attempts,
+                nextAttemptAt: nextAttemptAt,
+                exportedAt: exportedAt,
+                lastError: lastError,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $SessionWorkoutExportsTable,
+                    SessionWorkoutExportRow
+                  >(table),
+                  $$SessionWorkoutExportsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({sessionId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (sessionId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.sessionId,
+                        referencedTable: $$SessionWorkoutExportsTableReferences
+                            ._sessionIdTable(db),
+                        referencedColumn: $$SessionWorkoutExportsTableReferences
+                            ._sessionIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$SessionWorkoutExportsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SessionWorkoutExportsTable,
+      SessionWorkoutExportRow,
+      $$SessionWorkoutExportsTableFilterComposer,
+      $$SessionWorkoutExportsTableOrderingComposer,
+      $$SessionWorkoutExportsTableAnnotationComposer,
+      $$SessionWorkoutExportsTableCreateCompanionBuilder,
+      $$SessionWorkoutExportsTableUpdateCompanionBuilder,
+      (SessionWorkoutExportRow, $$SessionWorkoutExportsTableReferences),
+      SessionWorkoutExportRow,
+      PrefetchHooks Function({bool sessionId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -5578,4 +6516,6 @@ class $AppDatabaseManager {
       $$SessionHeartRatesTableTableManager(_db, _db.sessionHeartRates);
   $$HeartRateSamplesTableTableManager get heartRateSamples =>
       $$HeartRateSamplesTableTableManager(_db, _db.heartRateSamples);
+  $$SessionWorkoutExportsTableTableManager get sessionWorkoutExports =>
+      $$SessionWorkoutExportsTableTableManager(_db, _db.sessionWorkoutExports);
 }

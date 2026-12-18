@@ -27,6 +27,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      if (ref.read(healthEnabledProvider) &&
+          ref.read(healthWriteWorkoutsProvider)) {
+        unawaited(ref.read(workoutExportControllerProvider).processDue());
+      }
       if (!ref.read(healthEnabledProvider) ||
           !ref.read(healthReadHeartRateProvider)) {
         return;

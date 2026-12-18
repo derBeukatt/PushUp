@@ -51,7 +51,7 @@ class HealthConnectHealthService extends HealthPluginServiceBase {
       await configure();
       return await health.hasPermissions(
         [HealthDataType.WORKOUT],
-        permissions: [HealthDataAccess.READ_WRITE],
+        permissions: [HealthDataAccess.WRITE],
       );
     } catch (_) {
       return null;
@@ -68,7 +68,7 @@ class HealthConnectHealthService extends HealthPluginServiceBase {
     ];
     final permissions = [
       HealthDataAccess.READ,
-      if (includeWorkoutWrite) HealthDataAccess.READ_WRITE,
+      if (includeWorkoutWrite) HealthDataAccess.WRITE,
     ];
 
     try {

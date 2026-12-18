@@ -147,6 +147,97 @@ If you still have trouble recognizing numbers, try speaking slightly louder
 or closer to the microphone; you can also adjust the device’s microphone
 gain in system settings.
 
+## Health integration (Apple Health / Health Connect)
+
+On iOS and Android, PushUp Tracker can optionally read heart rate recorded
+during each workout and, separately, save completed workouts to the platform
+health app. The feature is off by default, never prompts at app startup, and is
+hidden on web/desktop and unsupported Android devices/profiles.
+
+### Setup
+
+Open **Settings → Health → Set up** (or **Manage** after setup) and follow the
+five-step sheet:
+
+1. Review what is read and stored, and open the in-app privacy policy if you
+   want more detail. Choose **Not now** to leave the integration off.
+2. Check platform readiness. On Android, install or update Health Connect from
+   Google Play if needed. On iOS, Apple Health is ready on iOS 15+.
+3. Grant permissions. PushUp Tracker asks only for heart-rate **read** access;
+   workout **write** access is requested later only if you enable optional
+   export.
+4. Test the connection with a read over the last 48 hours. A no-data result is
+   normal before a watch/strap has written heart rate; it explains both
+   permission and sync possibilities.
+5. Choose preferences: **Read heart rate for workouts** (on by default after
+   setup), **Save workouts to Apple Health / Health Connect** (optional, off by
+   default), **Sync past workouts** (30-day backfill), and **Clear imported
+   heart rate data**.
+
+Denied permissions, unavailable platforms, locked iPhones and missing
+Health Connect installations each have recovery copy and an action to open the
+relevant settings or store page.
+
+### Heart-rate reading
+
+- Reads only samples whose timestamps fall inside the completed workout's
+  exact wall-clock window `[startedAt, endedAt]`. Out-of-window, implausible and
+  duplicate samples are dropped before aggregation.
+- Data is read on-device and stored only in the local database (schema v2
+  heart-rate tables). Nothing is uploaded. Heart rate never changes rep counts,
+  goals or streaks.
+- Workouts completed while the integration is off are not fetched
+  automatically; use **Sync past workouts** to backfill up to 30 days.
+- Transient retries use a 1m / 5m / 15m / 1h / 6h / 24h backoff; no-data is
+  retried at 1h / 6h / 24h and then stops. Permission-denied and unavailable
+  results do not schedule timer retries; foreground resume/sync re-checks them
+  once access or availability returns. Reads are foreground-only and
+  serialized (one at a time).
+- **Clear imported heart rate data** deletes local summaries and chart samples.
+  It does not delete workouts or any data held by Apple Health or Health
+  Connect.
+
+### Optional workout export
+
+- The export switch is separate from heart-rate reading, off by default, and
+  requests workout/exercise write permission only when enabled. Export works
+  even if heart-rate reading is turned off.
+- Completing a workout saves locally first, then queues export without blocking
+  navigation or the completion snackbar.
+- Each completed workout is written as a strength-training session with its
+  start and end time (activity: functional strength training on iOS, calisthenics
+  on Health Connect; title "Push-up workout" on Android). No active-energy or
+  heart-rate samples are fabricated.
+- Exports are idempotent per saved session: the local `session_workout_exports`
+  row tracks status and retries, and the platform write uses the session id
+  (`clientRecordId` on Health Connect, `WorkoutMetadata.syncIdentifier` on
+  HealthKit). A `written` row is never sent again; failed attempts retry on
+  foreground triggers without creating duplicate records.
+- Turning the integration or export off stops future writes but does not remove
+  workouts already saved to Apple Health or Health Connect.
+
+### Privacy and platform notes
+
+- The in-app privacy policy is under **Settings → About → Privacy policy** and
+  is linked from the setup sheet. Android's Health Connect rationale intent and
+  `ViewPermissionUsageActivity` alias both open this screen via the `/privacy`
+  route.
+- Android uses Health Connect (not Google Fit), requires `compileSdk 37`,
+  `FlutterFragmentActivity`, and declares `READ_HEART_RATE` and
+  `WRITE_EXERCISE`. `READ_HEALTH_DATA_HISTORY` is intentionally not requested;
+  backfill is limited to 30 days.
+- iOS requires HealthKit capability/entitlements, `NSHealthShareUsageDescription`
+  (heart-rate read) and `NSHealthUpdateUsageDescription` (optional workout
+  export), and deployment target 15.0. HealthKit read authorization cannot be
+  inferred from the permission sheet; the connection test and first successful
+  read confirm it.
+- The migration from schema v1/v2 to v3 is additive: existing sessions, totals,
+  goals, streaks, vacation periods and imported heart-rate rows are preserved.
+- Physical-device verification on iOS and Android is still required before
+  release. See [docs/health_on_device_checklist.md](docs/health_on_device_checklist.md),
+  [docs/health_release_notes.md](docs/health_release_notes.md), and
+  [docs/health_store_review_notes.md](docs/health_store_review_notes.md).
+
 ## Getting started
 
 ```bash

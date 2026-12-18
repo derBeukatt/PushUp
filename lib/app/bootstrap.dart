@@ -22,4 +22,8 @@ final appBootstrapProvider = FutureProvider<void>((ref) async {
       ref.read(healthReadHeartRateProvider)) {
     unawaited(ref.read(heartRateSyncControllerProvider).onAppStartup());
   }
+  if (ref.read(healthEnabledProvider) &&
+      ref.read(healthWriteWorkoutsProvider)) {
+    unawaited(ref.read(workoutExportControllerProvider).onAppStartup());
+  }
 });

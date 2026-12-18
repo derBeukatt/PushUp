@@ -144,6 +144,22 @@ void main() {
     expect(find.text('Health Connect is ready'), findsOneWidget);
   });
 
+  testWidgets('value/privacy step links to the privacy policy', (tester) async {
+    await pumpSheet(
+      tester,
+      FakeHealthService(
+        kind: HealthProviderKind.appleHealth,
+        readAccess: HealthReadAccess.notRequested,
+      ),
+    );
+
+    await tester.tap(find.text('Read privacy policy'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('PushUp Tracker privacy policy'), findsOneWidget);
+    expect(find.text('Your workouts stay on this device'), findsOneWidget);
+  });
+
   testWidgets('Not now closes without enabling', (tester) async {
     await pumpSheet(
       tester,

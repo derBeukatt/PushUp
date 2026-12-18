@@ -13,6 +13,7 @@ import '../../workout/domain/rep_detector.dart';
 import '../../workout/domain/voice_language.dart';
 import '../../health/presentation/health_settings_section.dart';
 import '../../workout/domain/workout_rest_behavior.dart';
+import 'privacy_policy_screen.dart';
 import 'settings_components.dart';
 import 'settings_providers.dart';
 
@@ -320,15 +321,32 @@ class SettingsScreen extends ConsumerWidget {
           const SizedBox(height: 20),
           const HealthSettingsSection(),
           const SizedBox(height: 20),
-          const SettingsSection(
+          SettingsSection(
             title: 'About',
-            child: SettingsTile(
-              icon: Icons.info_outline_rounded,
-              title: 'PushUp Tracker',
-              subtitle:
-                  'Camera detection and voice counting, built locally. '
-                  'Audio is never recorded or stored.',
-              trailing: SettingsStatusPill(label: 'v1.0.0'),
+            child: Column(
+              children: [
+                const SettingsTile(
+                  icon: Icons.info_outline_rounded,
+                  title: 'PushUp Tracker',
+                  subtitle:
+                      'Camera detection and voice counting, built locally. '
+                      'Audio is never recorded or stored.',
+                  trailing: SettingsStatusPill(label: 'v1.0.0'),
+                ),
+                const Divider(indent: 64),
+                SettingsTile(
+                  icon: Icons.privacy_tip_outlined,
+                  title: 'Privacy policy',
+                  subtitle:
+                      'How workouts, heart rate and permissions are handled',
+                  trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const PrivacyPolicyScreen(),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ],

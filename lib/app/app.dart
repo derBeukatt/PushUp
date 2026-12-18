@@ -90,6 +90,10 @@ class _HealthLifecycleListenerState
         ref.read(healthReadHeartRateProvider)) {
       unawaited(ref.read(heartRateSyncControllerProvider).onAppResume());
     }
+    if (ref.read(healthEnabledProvider) &&
+        ref.read(healthWriteWorkoutsProvider)) {
+      unawaited(ref.read(workoutExportControllerProvider).onAppResume());
+    }
   }
 
   @override

@@ -11,6 +11,8 @@ import 'package:pushup_tracker/features/health/data/fake_health_service.dart';
 import 'package:pushup_tracker/features/health/data/health_service.dart';
 import 'package:pushup_tracker/features/health/data/health_service_provider.dart';
 import 'package:pushup_tracker/features/health/data/session_health_repository.dart';
+import 'package:pushup_tracker/features/health/data/workout_export_repository.dart';
+import 'package:pushup_tracker/features/health/domain/workout_export_status.dart';
 import 'package:pushup_tracker/features/health/domain/heart_rate_sample.dart';
 import 'package:pushup_tracker/features/health/domain/heart_rate_sync_status.dart';
 import 'package:pushup_tracker/features/settings/presentation/settings_providers.dart';
@@ -60,11 +62,35 @@ class _WindowHealthService extends FakeHealthService {
   }
 }
 
+class _HangingWriteHealthService extends FakeHealthService {
+  Completer<bool>? pendingWrite;
+
+  @override
+  Future<bool> writeWorkout({
+    required DateTime start,
+    required DateTime end,
+    required String sessionId,
+  }) {
+    writeCallCount++;
+    lastWriteStart = start;
+    lastWriteEnd = end;
+    lastWriteSessionId = sessionId;
+    final completer = Completer<bool>();
+    pendingWrite = completer;
+    return completer.future;
+  }
+
+  void completeWrite(bool value) {
+    pendingWrite!.complete(value);
+  }
+}
+
 Future<AppDatabase> _pumpWorkout(
   WidgetTester tester,
   FakeHealthService service, {
   bool enabled = true,
   bool readHeartRate = true,
+  bool writeWorkouts = false,
 }) async {
   final database = AppDatabase.forTesting(NativeDatabase.memory());
   await WorkoutRepository(database).ensureDefaults();
@@ -86,6 +112,9 @@ Future<AppDatabase> _pumpWorkout(
         ),
         healthReadHeartRateProvider.overrideWith(
           () => SavedValueNotifier<bool>(readHeartRate),
+        ),
+        healthWriteWorkoutsProvider.overrideWith(
+          () => SavedValueNotifier<bool>(writeWorkouts),
         ),
       ],
       child: MaterialApp(
@@ -203,9 +232,101 @@ void main() {
     expect(service.readCallCount, 0);
   });
 
-  testWidgets('discarded workout does not enqueue health sync', (tester) async {
+  testWidgets(
+    'completed workout exports when toggle is on without heart-rate read',
+    (tester) async {
+      final service = _WindowHealthService(bpm: 132);
+      final database = await _pumpWorkout(
+        tester,
+        service,
+        readHeartRate: false,
+        writeWorkouts: true,
+      );
+
+      await _finishWorkout(tester);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Open workout'), findsOneWidget);
+      expect(service.readCallCount, 0);
+      expect(service.writeCallCount, 1);
+      final sessions = await database.select(database.workoutSessions).get();
+      final session = sessions.single;
+      expect(service.lastWriteSessionId, session.id);
+      expect(
+        service.lastWriteStart!.difference(session.startedAt).abs(),
+        lessThan(const Duration(seconds: 1)),
+      );
+      expect(
+        service.lastWriteEnd!.difference(session.endedAt).abs(),
+        lessThan(const Duration(seconds: 1)),
+      );
+      final entry = await WorkoutExportRepository(database)
+          .getEntry(session.id);
+      expect(entry!.status, WorkoutExportStatus.written);
+    },
+  );
+
+  testWidgets('navigation is not blocked while workout export hangs', (
+    tester,
+  ) async {
+    final service = _HangingWriteHealthService();
+    final database = await _pumpWorkout(
+      tester,
+      service,
+      readHeartRate: false,
+      writeWorkouts: true,
+    );
+
+    await _finishWorkout(tester);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(WorkoutScreen), findsNothing);
+    expect(find.text('Open workout'), findsOneWidget);
+    expect(service.writeCallCount, 1);
+    final session =
+        (await database.select(database.workoutSessions).get()).single;
+    final repository = WorkoutExportRepository(database);
+    expect(
+      (await repository.getEntry(session.id))!.status,
+      WorkoutExportStatus.pending,
+    );
+
+    service.completeWrite(true);
+    await tester.pumpAndSettle();
+    expect(
+      (await repository.getEntry(session.id))!.status,
+      WorkoutExportStatus.written,
+    );
+  });
+
+  testWidgets('disabled integration does not export even if toggle was on', (
+    tester,
+  ) async {
     final service = _WindowHealthService(bpm: 132);
-    final database = await _pumpWorkout(tester, service);
+    final database = await _pumpWorkout(
+      tester,
+      service,
+      enabled: false,
+      readHeartRate: false,
+      writeWorkouts: true,
+    );
+
+    await _finishWorkout(tester);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Open workout'), findsOneWidget);
+    expect(service.writeCallCount, 0);
+    expect(
+      await database.select(database.sessionWorkoutExports).get(),
+      isEmpty,
+    );
+  });
+
+  testWidgets('discarded workout does not enqueue health sync or export', (
+    tester,
+  ) async {
+    final service = _WindowHealthService(bpm: 132);
+    final database = await _pumpWorkout(tester, service, writeWorkouts: true);
 
     await _finishWorkout(tester, addRep: false);
     await tester.pumpAndSettle();
@@ -214,6 +335,11 @@ void main() {
     expect(find.text('Workout discarded (no reps).'), findsOneWidget);
     expect(service.configureCallCount, 0);
     expect(service.readCallCount, 0);
+    expect(service.writeCallCount, 0);
     expect(await database.select(database.workoutSessions).get(), isEmpty);
+    expect(
+      await database.select(database.sessionWorkoutExports).get(),
+      isEmpty,
+    );
   });
 }

@@ -242,6 +242,12 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
                     _showHeartRateOutcome(controller, saved, messenger),
                   );
                 }
+                if (ref.read(healthEnabledProvider) &&
+                    ref.read(healthWriteWorkoutsProvider)) {
+                  unawaited(
+                    ref.read(workoutExportControllerProvider).enqueue(saved),
+                  );
+                }
                 Navigator.of(context).pop();
               },
               onAddRep: () =>
