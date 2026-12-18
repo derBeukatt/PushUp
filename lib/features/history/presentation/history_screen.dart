@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,17 +7,51 @@ import 'package:material_ui/material_ui.dart';
 import '../../../data/repositories/workout_repository.dart';
 import '../../../data/repositories/workout_repository_provider.dart';
 import '../../../domain/models/local_date.dart';
+import '../../../domain/models/workout_session_record.dart';
+import '../../health/domain/heart_rate_sync_status.dart';
+import '../../health/presentation/health_providers.dart';
+import '../../health/presentation/session_detail_sheet.dart';
+import '../../settings/presentation/settings_providers.dart';
 
 /// Session history and 7-day analytics.
-class HistoryScreen extends ConsumerWidget {
+class HistoryScreen extends ConsumerStatefulWidget {
   const HistoryScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HistoryScreen> createState() => _HistoryScreenState();
+}
+
+class _HistoryScreenState extends ConsumerState<HistoryScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (!ref.read(healthEnabledProvider) ||
+          !ref.read(healthReadHeartRateProvider)) {
+        return;
+      }
+      final controller = ref.read(heartRateSyncControllerProvider);
+      unawaited(() async {
+        await controller.processDue();
+        await controller.backfill();
+      }());
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final sessionsAsync = ref.watch(recentSessionsProvider);
     final totalsAsync = ref.watch(dailyTotals7Provider);
+    final healthEnabled = ref.watch(healthEnabledProvider);
+    final readHeartRate = ref.watch(healthReadHeartRateProvider);
+    final connection = ref.watch(healthConnectionProvider).value;
+    final showHeartRate =
+        healthEnabled &&
+        readHeartRate &&
+        (connection == null || connection.isSupportedPlatform);
 
     return SafeArea(
       child: ListView(
@@ -52,8 +88,8 @@ class HistoryScreen extends ConsumerWidget {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10),
                       child: _SessionTile(
-                        reps: s.repCount,
-                        when: s.completedAt,
+                        session: s,
+                        showHeartRate: showHeartRate,
                       ),
                     ),
                 ],
@@ -188,57 +224,134 @@ class _SevenDayChartCard extends StatelessWidget {
 }
 
 class _SessionTile extends StatelessWidget {
-  const _SessionTile({required this.reps, required this.when});
-  final int reps;
-  final DateTime when;
+  const _SessionTile({required this.session, required this.showHeartRate});
+
+  final WorkoutSessionRecord session;
+  final bool showHeartRate;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final heartRateLine = showHeartRate
+        ? _buildHeartRateLine(theme, colors)
+        : null;
+
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Row(
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: colors.primaryContainer,
-                borderRadius: BorderRadius.circular(12),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => showSessionDetailSheet(context, session: session),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            crossAxisAlignment: heartRateLine == null
+                ? CrossAxisAlignment.center
+                : CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: colors.primaryContainer,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  Icons.fitness_center_rounded,
+                  color: colors.onPrimaryContainer,
+                  size: 20,
+                ),
               ),
-              child: Icon(
-                Icons.fitness_center_rounded,
-                color: colors.onPrimaryContainer,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${session.repCount} reps',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _formatWhen(session.completedAt),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                    if (heartRateLine != null) ...[
+                      const SizedBox(height: 6),
+                      heartRateLine,
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(
+                Icons.chevron_right_rounded,
                 size: 20,
+                color: colors.onSurfaceVariant,
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '$reps reps',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    _formatWhen(when),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
+  }
+
+  Widget? _buildHeartRateLine(ThemeData theme, ColorScheme colors) {
+    final mutedStyle = theme.textTheme.bodySmall?.copyWith(
+      color: colors.onSurfaceVariant,
+    );
+    final summary = session.heartRate;
+    if (summary != null) {
+      return Row(
+        children: [
+          Icon(Icons.favorite_rounded, size: 13, color: colors.primary),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              '${summary.averageBpm} bpm avg · ${summary.maxBpm} max',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    switch (session.heartRateStatus) {
+      case HeartRateSyncStatus.pending:
+      case HeartRateSyncStatus.fetching:
+        return Row(
+          children: [
+            ExcludeSemantics(
+              child: SizedBox(
+                width: 12,
+                height: 12,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: colors.primary,
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Flexible(child: Text('Heart rate syncing…', style: mutedStyle)),
+          ],
+        );
+      case HeartRateSyncStatus.noData:
+        return Text('No heart rate recorded', style: mutedStyle);
+      case HeartRateSyncStatus.permissionDenied:
+      case HeartRateSyncStatus.unavailable:
+      case HeartRateSyncStatus.failed:
+      case HeartRateSyncStatus.skipped:
+        return Text('Heart rate unavailable', style: mutedStyle);
+      case HeartRateSyncStatus.complete:
+      case null:
+        return null;
+    }
   }
 
   static String _formatWhen(DateTime dt) {

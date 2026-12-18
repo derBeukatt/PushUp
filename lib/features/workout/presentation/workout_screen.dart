@@ -4,7 +4,11 @@ import 'package:camera/camera.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../domain/models/workout_session_record.dart';
+import '../../health/data/heart_rate_sync_controller.dart';
+import '../../health/domain/heart_rate_sync_status.dart';
 import '../../health/presentation/health_providers.dart';
+import '../../settings/presentation/settings_providers.dart';
 import '../domain/rep_counting_mode.dart';
 import '../domain/rep_detector.dart';
 import '../domain/voice_session_state.dart';
@@ -206,22 +210,38 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
                 final saved = await ref
                     .read(repDetectorProvider.notifier)
                     .finishAndSave();
-                if (saved != null) {
-                  // Never block completion/navigation on health work.
-                  unawaited(
-                    ref.read(heartRateSyncControllerProvider).enqueue(saved),
-                  );
-                }
                 if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
+                final messenger = ScaffoldMessenger.of(context);
+                if (saved == null) {
+                  messenger.showSnackBar(
+                    const SnackBar(
+                      content: Text('Workout discarded (no reps).'),
+                    ),
+                  );
+                  Navigator.of(context).pop();
+                  return;
+                }
+
+                final shouldFetch =
+                    ref.read(healthEnabledProvider) &&
+                    ref.read(healthReadHeartRateProvider);
+                messenger.showSnackBar(
                   SnackBar(
                     content: Text(
-                      saved != null
-                          ? 'Workout saved.'
-                          : 'Workout discarded (no reps).',
+                      shouldFetch
+                          ? 'Workout saved. Fetching heart rate…'
+                          : 'Workout saved.',
                     ),
                   ),
                 );
+
+                if (shouldFetch) {
+                  // Never block completion/navigation on health work.
+                  final controller = ref.read(heartRateSyncControllerProvider);
+                  unawaited(
+                    _showHeartRateOutcome(controller, saved, messenger),
+                  );
+                }
                 Navigator.of(context).pop();
               },
               onAddRep: () =>
@@ -234,6 +254,40 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
         ),
       ),
     );
+  }
+
+  Future<void> _showHeartRateOutcome(
+    HeartRateSyncController controller,
+    SavedWorkoutSession saved,
+    ScaffoldMessengerState messenger,
+  ) async {
+    String message;
+    try {
+      final outcome = await controller.enqueue(saved);
+      final average = outcome?.averageBpm;
+      switch (outcome?.status) {
+        case HeartRateSyncStatus.complete when average != null:
+          message = 'Workout saved · Avg HR $average bpm';
+        case HeartRateSyncStatus.noData:
+          message = 'Workout saved. No heart rate found for this workout.';
+        case HeartRateSyncStatus.complete:
+          message = 'Workout saved.';
+        case HeartRateSyncStatus.skipped:
+        case null:
+          message = 'Workout saved.';
+        case HeartRateSyncStatus.permissionDenied:
+        case HeartRateSyncStatus.unavailable:
+        case HeartRateSyncStatus.failed:
+        case HeartRateSyncStatus.pending:
+        case HeartRateSyncStatus.fetching:
+          message = 'Workout saved. Heart rate unavailable.';
+      }
+    } catch (_) {
+      message = 'Workout saved. Heart rate unavailable.';
+    }
+    if (!messenger.mounted) return;
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(content: Text(message)));
   }
 }
 

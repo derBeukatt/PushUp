@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -43,6 +45,11 @@ class _HealthSetupSheetState extends ConsumerState<HealthSetupSheet> {
   HealthReadAccess? _requestResult;
   HeartRateReadResult? _verifyResult;
   String? _inlineMessage;
+  bool _backfilling = false;
+  int _backfillDone = 0;
+  int _backfillTotal = 0;
+  bool _clearing = false;
+  String? _dataMessage;
 
   bool _touched = false;
 
@@ -121,6 +128,7 @@ class _HealthSetupSheetState extends ConsumerState<HealthSetupSheet> {
 
     if (result == HealthReadAccess.granted ||
         result == HealthReadAccess.requested) {
+      _triggerAutoSync();
       _goTo(3);
     }
   }
@@ -156,6 +164,7 @@ class _HealthSetupSheetState extends ConsumerState<HealthSetupSheet> {
             PrefKeys.healthLastSyncAt,
             seenAt.toUtc().toIso8601String(),
           );
+      _triggerAutoSync();
     }
   }
 
@@ -172,6 +181,109 @@ class _HealthSetupSheetState extends ConsumerState<HealthSetupSheet> {
     await ref
         .read(workoutRepositoryProvider)
         .saveSetting(PrefKeys.healthReadHeartRate, value.toString());
+    if (value) _triggerAutoSync();
+  }
+
+  void _triggerAutoSync() {
+    if (!ref.read(healthEnabledProvider) ||
+        !ref.read(healthReadHeartRateProvider)) {
+      return;
+    }
+    final controller = ref.read(heartRateSyncControllerProvider);
+    final days = ref.read(healthBackfillDaysProvider);
+    unawaited(() async {
+      await controller.processDue();
+      await controller.backfill(days: days);
+    }());
+  }
+
+  Future<void> _syncPastWorkouts() async {
+    if (_backfilling) return;
+    setState(() {
+      _backfilling = true;
+      _backfillDone = 0;
+      _backfillTotal = 0;
+      _dataMessage = null;
+    });
+
+    final controller = ref.read(heartRateSyncControllerProvider);
+    try {
+      final processed = await controller.backfill(
+        days: ref.read(healthBackfillDaysProvider),
+        force: true,
+        onProgress: (done, total) {
+          if (!mounted) return;
+          setState(() {
+            _backfillDone = done;
+            _backfillTotal = total;
+          });
+        },
+      );
+      if (!mounted) return;
+      final String message;
+      if (processed == 0) {
+        message = 'No workouts need syncing.';
+      } else if (_backfillTotal > 0) {
+        message = 'Synced $_backfillDone of $_backfillTotal workouts.';
+      } else {
+        message = 'Synced $processed workout${processed == 1 ? '' : 's'}.';
+      }
+      setState(() {
+        _backfilling = false;
+        _dataMessage = message;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _backfilling = false;
+        _dataMessage = "Couldn't sync past workouts right now. Try again.";
+      });
+    }
+  }
+
+  Future<void> _clearImportedData() async {
+    if (_clearing) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Clear imported heart rate data?'),
+        content: const Text(
+          'This removes heart-rate summaries and samples stored by PushUp '
+          'Tracker on this device. Your workouts and any data in Apple Health '
+          'or Health Connect are not deleted.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Clear data'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() {
+      _clearing = true;
+      _dataMessage = null;
+    });
+    try {
+      await ref.read(sessionHealthRepositoryProvider).clearAllImportedData();
+      if (!mounted) return;
+      setState(() {
+        _clearing = false;
+        _dataMessage = 'Imported heart rate data cleared.';
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _clearing = false;
+        _dataMessage = "Couldn't clear imported data. Try again.";
+      });
+    }
   }
 
   Future<void> _setWriteWorkouts(bool value) async {
@@ -697,10 +809,13 @@ class _HealthSetupSheetState extends ConsumerState<HealthSetupSheet> {
     HealthConnectionState? state,
     HealthProviderKind provider,
   ) {
+    final enabled = ref.watch(healthEnabledProvider);
     final readHeartRate = ref.watch(healthReadHeartRateProvider);
     final writeWorkouts = ref.watch(healthWriteWorkoutsProvider);
+    final backfillDays = ref.watch(healthBackfillDaysProvider);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final canBackfill = enabled && readHeartRate && !_backfilling && !_clearing;
 
     return [
       const _SheetTitle('Heart-rate preferences'),
@@ -740,9 +855,65 @@ class _HealthSetupSheetState extends ConsumerState<HealthSetupSheet> {
               'Both heart-rate reading and workout saving are off. You can '
               'turn them back on here or turn off the integration below.',
         ),
+      const SizedBox(height: 8),
+      _SheetBody(
+        'Past-workout sync checks your last $backfillDays days of completed '
+        'workouts on this device.',
+      ),
+      const SizedBox(height: 12),
+      OutlinedButton.icon(
+        onPressed: canBackfill ? _syncPastWorkouts : null,
+        icon: _backfilling
+            ? const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.sync_rounded, size: 18),
+        label: const Text('Sync past workouts'),
+      ),
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+        onPressed: _clearing || _backfilling ? null : _clearImportedData,
+        icon: _clearing
+            ? const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.delete_outline_rounded, size: 18),
+        label: const Text('Clear imported heart rate data'),
+      ),
+      if (_backfilling) ...[
+        const SizedBox(height: 12),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(999),
+          child: LinearProgressIndicator(
+            minHeight: 6,
+            value: _backfillTotal > 0
+                ? (_backfillDone / _backfillTotal).clamp(0.0, 1.0)
+                : null,
+          ),
+        ),
+        const SizedBox(height: 6),
+        _SheetBody(
+          _backfillTotal > 0
+              ? 'Synced $_backfillDone of $_backfillTotal workouts'
+              : 'Scanning recent workouts…',
+        ),
+      ] else if (_dataMessage != null) ...[
+        const SizedBox(height: 10),
+        _InfoCard(
+          icon: Icons.check_circle_outline_rounded,
+          text: _dataMessage!,
+        ),
+      ],
       const SizedBox(height: 16),
       FilledButton(
-        onPressed: () => Navigator.of(context).pop(),
+        onPressed: () {
+          _triggerAutoSync();
+          Navigator.of(context).pop();
+        },
         child: const Text('Done'),
       ),
       const SizedBox(height: 8),

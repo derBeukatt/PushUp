@@ -10,6 +10,15 @@ import '../domain/heart_rate_sync_status.dart';
 import 'health_service.dart';
 import 'session_health_repository.dart';
 
+/// Result of one foreground sync attempt, used to update post-workout
+/// feedback without blocking navigation.
+class HeartRateSyncOutcome {
+  const HeartRateSyncOutcome({this.status, this.averageBpm});
+
+  final HeartRateSyncStatus? status;
+  final int? averageBpm;
+}
+
 /// Foreground orchestration of heart-rate retrieval for saved workouts.
 ///
 /// Owns a single-flight queue so at most one platform read runs at a time,
@@ -73,16 +82,53 @@ class HeartRateSyncController {
 
   /// Persists a pending row (if needed) for a freshly completed workout and
   /// fetches its heart rate. Callers on the workout screen do not await this.
-  Future<void> enqueue(SavedWorkoutSession session) async {
-    if (!_shouldSync) return;
+  Future<HeartRateSyncOutcome?> enqueue(SavedWorkoutSession session) async {
+    if (!_shouldSync) return null;
     await _repository.markPending(session);
-    await _serialized(
-      () => _syncSession(
+    return _serialized(() async {
+      await _syncSession(
         session.id,
         startedAt: session.startedAt,
         endedAt: session.endedAt,
-      ),
-    );
+      );
+      final entry = await _repository.getEntry(session.id);
+      final summary = await _repository.getSummary(session.id);
+      return HeartRateSyncOutcome(
+        status: entry?.status,
+        averageBpm: summary?.averageBpm,
+      );
+    });
+  }
+
+  /// Immediately re-fetches heart rate for one session (detail-sheet
+  /// "Refresh heart rate" / "Fetch heart rate for this workout" actions).
+  Future<HeartRateSyncOutcome?> syncSessionNow(String sessionId) async {
+    if (!_shouldSync) return null;
+    return _serialized(() async {
+      final session = await _repository.getSavedSession(sessionId);
+      if (session == null) return null;
+      await _syncSession(
+        sessionId,
+        startedAt: session.startedAt,
+        endedAt: session.endedAt,
+        force: true,
+      );
+      final entry = await _repository.getEntry(sessionId);
+      final summary = await _repository.getSummary(sessionId);
+      return HeartRateSyncOutcome(
+        status: entry?.status,
+        averageBpm: summary?.averageBpm,
+      );
+    });
+  }
+
+  /// Manual "Sync now" action: retries retryable/past sessions immediately
+  /// (ignoring scheduled delays) and reports progress.
+  Future<int> syncNow({
+    void Function(int completed, int total)? onProgress,
+    DateTime? now,
+  }) {
+    return backfill(force: true, onProgress: onProgress, now: now);
   }
 
   /// Processes rows whose retry time has arrived. Returns how many rows were
@@ -146,6 +192,12 @@ class HeartRateSyncController {
         since: since,
         limit: batchSize,
       );
+      final blocked = force
+          ? await _repository.findBlocked(limit: batchSize)
+          : const <PendingHeartRateSync>[];
+      final canRetryBlocked =
+          blocked.isNotEmpty && await _connectionAllowsRead();
+      final total = sessions.length + (canRetryBlocked ? blocked.length : 0);
       var processed = 0;
       for (final session in sessions) {
         final entry = await _repository.getEntry(session.id);
@@ -161,22 +213,22 @@ class HeartRateSyncController {
           session.id,
           startedAt: startedAt,
           endedAt: session.completedAt,
+          force: force,
         );
         processed++;
-        onProgress?.call(processed, sessions.length);
+        onProgress?.call(processed, total);
       }
 
-      if (force) {
-        final blocked = await _repository.findBlocked(limit: batchSize);
-        if (blocked.isNotEmpty && await _connectionAllowsRead()) {
-          for (final item in blocked) {
-            await _syncSession(
-              item.sessionId,
-              startedAt: item.startedAt,
-              endedAt: item.endedAt,
-            );
-            processed++;
-          }
+      if (canRetryBlocked) {
+        for (final item in blocked) {
+          await _syncSession(
+            item.sessionId,
+            startedAt: item.startedAt,
+            endedAt: item.endedAt,
+            force: true,
+          );
+          processed++;
+          onProgress?.call(processed, total);
         }
       }
       return processed;
@@ -230,6 +282,7 @@ class HeartRateSyncController {
     String sessionId, {
     required DateTime startedAt,
     required DateTime endedAt,
+    bool force = false,
   }) async {
     if (!_shouldSync) {
       final existing = await _repository.getEntry(sessionId);
@@ -252,7 +305,7 @@ class HeartRateSyncController {
       entry = await _repository.getEntry(sessionId);
     }
     if (entry == null) return;
-    if (entry.status == HeartRateSyncStatus.complete) return;
+    if (entry.status == HeartRateSyncStatus.complete && !force) return;
 
     final windowStart = entry.windowStart;
     final windowEnd = entry.windowEnd;

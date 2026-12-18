@@ -137,6 +137,7 @@ class WorkoutRepository {
       startedAt: row.startedAt,
       durationSeconds: row.durationSeconds,
       heartRate: health == null ? null : heartRateSummaryFromRow(health),
+      heartRateStatus: health?.status,
     );
   }
 

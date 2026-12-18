@@ -12,6 +12,7 @@ import '../data/session_health_repository.dart';
 import '../domain/health_availability.dart';
 import '../domain/health_connection_state.dart';
 import '../domain/health_read_access.dart';
+import '../domain/heart_rate_summary.dart';
 
 /// Injectable clock for health sync scheduling (overridden in tests).
 final healthClockProvider = Provider<DateTime Function()>(
@@ -27,6 +28,18 @@ final sessionHealthRepositoryProvider = Provider<SessionHealthRepository>((
     now: ref.watch(healthClockProvider),
   );
 });
+
+/// Live sync state for one workout session.
+final sessionHeartRateEntryProvider =
+    StreamProvider.family<HeartRateSyncEntry?, String>((ref, sessionId) {
+      return ref.watch(sessionHealthRepositoryProvider).watchEntry(sessionId);
+    });
+
+/// Live completed heart-rate summary for one workout session.
+final sessionHeartRateSummaryProvider =
+    StreamProvider.family<HeartRateSummary?, String>((ref, sessionId) {
+      return ref.watch(sessionHealthRepositoryProvider).watchSummary(sessionId);
+    });
 
 /// Foreground heart-rate sync orchestrator.
 final heartRateSyncControllerProvider = Provider<HeartRateSyncController>((

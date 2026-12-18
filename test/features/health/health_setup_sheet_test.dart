@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,15 +7,63 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pushup_tracker/data/db/app_database.dart';
 import 'package:pushup_tracker/data/db/database_provider.dart';
 import 'package:pushup_tracker/data/repositories/workout_repository.dart';
+import 'package:pushup_tracker/domain/models/workout_session_record.dart';
 import 'package:pushup_tracker/features/health/data/fake_health_service.dart';
 import 'package:pushup_tracker/features/health/data/health_service.dart';
 import 'package:pushup_tracker/features/health/data/health_service_provider.dart';
+import 'package:pushup_tracker/features/health/data/session_health_repository.dart';
 import 'package:pushup_tracker/features/health/domain/health_availability.dart';
 import 'package:pushup_tracker/features/health/domain/health_provider_kind.dart';
 import 'package:pushup_tracker/features/health/domain/health_read_access.dart';
 import 'package:pushup_tracker/features/health/domain/heart_rate_sample.dart';
+import 'package:pushup_tracker/features/health/domain/heart_rate_summary.dart';
+import 'package:pushup_tracker/features/health/domain/heart_rate_sync_status.dart';
 import 'package:pushup_tracker/features/health/presentation/health_setup_sheet.dart';
 import 'package:pushup_tracker/features/settings/presentation/settings_providers.dart';
+
+class _ScriptedHealthService extends FakeHealthService {
+  _ScriptedHealthService({required this.reads})
+    : super(
+        kind: HealthProviderKind.appleHealth,
+        availability: HealthAvailability.available,
+        readAccess: HealthReadAccess.granted,
+      );
+
+  final List<Future<HeartRateReadResult> Function(DateTime start, DateTime end)>
+  reads;
+  int _nextRead = 0;
+
+  @override
+  Future<HeartRateReadResult> readHeartRate({
+    required DateTime start,
+    required DateTime end,
+  }) {
+    readCallCount++;
+    lastReadStart = start;
+    lastReadEnd = end;
+    final index = _nextRead++;
+    if (index >= reads.length) {
+      return Future.value(
+        const HeartRateReadResult(status: HeartRateReadStatus.noData),
+      );
+    }
+    return reads[index](start, end);
+  }
+}
+
+HeartRateReadResult _successAt(DateTime start, DateTime end, int bpm) {
+  return HeartRateReadResult(
+    status: HeartRateReadStatus.success,
+    samples: [
+      HeartRateSample(
+        at: start.add(end.difference(start) ~/ 2),
+        bpm: bpm,
+        deviceModel: 'Watch',
+        uuid: 'hr-$bpm',
+      ),
+    ],
+  );
+}
 
 void main() {
   late AppDatabase database;
@@ -25,9 +75,15 @@ void main() {
     bool readHeartRate = true,
     bool writeWorkouts = false,
     int? initialStep,
+    Future<void> Function(AppDatabase database)? seed,
   }) async {
     database = AppDatabase.forTesting(NativeDatabase.memory());
-    addTearDown(database.close);
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(milliseconds: 500));
+      await database.close();
+    });
+    if (seed != null) await seed(database);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -333,6 +389,8 @@ void main() {
       initialStep: 4,
     );
 
+    await tester.ensureVisible(find.text('Turn off health integration'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Turn off health integration'));
     await tester.pumpAndSettle();
 
@@ -350,5 +408,140 @@ void main() {
 
     expect(find.text('Step 5 of 5'), findsOneWidget);
     expect(find.text('Heart-rate preferences'), findsOneWidget);
+  });
+
+  testWidgets('Sync past workouts shows progress and completes backfill', (
+    tester,
+  ) async {
+    late SavedWorkoutSession newer;
+    late SavedWorkoutSession older;
+    final secondRead = Completer<HeartRateReadResult>();
+    final service = _ScriptedHealthService(
+      reads: [
+        (start, end) => Future.value(_successAt(start, end, 140)),
+        (start, end) => secondRead.future,
+      ],
+    );
+
+    await pumpSheet(
+      tester,
+      service,
+      enabled: true,
+      initialStep: 4,
+      seed: (database) async {
+        final workouts = WorkoutRepository(database);
+        await workouts.ensureDefaults();
+        final now = DateTime.now();
+        final olderStart = now.subtract(const Duration(minutes: 40));
+        older = await workouts.saveCompletedSession(
+          startedAt: olderStart,
+          endedAt: olderStart.add(const Duration(minutes: 3)),
+          repCount: 12,
+        );
+        final newerStart = now.subtract(const Duration(minutes: 10));
+        newer = await workouts.saveCompletedSession(
+          startedAt: newerStart,
+          endedAt: newerStart.add(const Duration(minutes: 3)),
+          repCount: 18,
+        );
+      },
+    );
+    await tester.ensureVisible(find.text('Sync past workouts'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sync past workouts'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(service.readCallCount, 2);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.text('Synced 1 of 2 workouts'), findsOneWidget);
+
+    secondRead.complete(
+      _successAt(service.lastReadStart!, service.lastReadEnd!, 150),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.text('Synced 2 of 2 workouts.'), findsOneWidget);
+    final health = SessionHealthRepository(database);
+    expect(
+      (await health.getEntry(newer.id))?.status,
+      HeartRateSyncStatus.complete,
+    );
+    expect(
+      (await health.getEntry(older.id))?.status,
+      HeartRateSyncStatus.complete,
+    );
+    expect((await health.getSummary(newer.id))?.averageBpm, 140);
+    expect((await health.getSummary(older.id))?.averageBpm, 150);
+  });
+
+  testWidgets('Clear imported heart rate data requires confirmation', (
+    tester,
+  ) async {
+    late SavedWorkoutSession saved;
+    await pumpSheet(
+      tester,
+      FakeHealthService(
+        kind: HealthProviderKind.appleHealth,
+        availability: HealthAvailability.available,
+        readAccess: HealthReadAccess.granted,
+      ),
+      enabled: true,
+      initialStep: 4,
+      seed: (database) async {
+        final workouts = WorkoutRepository(database);
+        await workouts.ensureDefaults();
+        final now = DateTime.now();
+        saved = await workouts.saveCompletedSession(
+          startedAt: now.subtract(const Duration(minutes: 10)),
+          endedAt: now.subtract(const Duration(minutes: 7)),
+          repCount: 20,
+        );
+        final health = SessionHealthRepository(database);
+        await health.markPending(saved);
+        await health.saveSummary(
+          saved.id,
+          HeartRateSummary(
+            averageBpm: 130,
+            minBpm: 110,
+            maxBpm: 150,
+            sampleCount: 3,
+            coverage: const Duration(seconds: 90),
+            samples: const [],
+            sourceNames: const {'Apple Watch'},
+            confidence: HeartRateConfidence.low,
+          ),
+          'Apple Watch',
+        );
+      },
+    );
+
+    await tester.ensureVisible(find.text('Clear imported heart rate data'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Clear imported heart rate data'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Clear imported heart rate data?'), findsOneWidget);
+    expect(
+      find.textContaining('data in Apple Health or Health Connect are not'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    final health = SessionHealthRepository(database);
+    expect(await health.getEntry(saved.id), isNotNull);
+
+    await tester.ensureVisible(find.text('Clear imported heart rate data'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Clear imported heart rate data'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Clear data'));
+    await tester.pumpAndSettle();
+
+    expect(await health.getEntry(saved.id), isNull);
+    expect(await health.getSummary(saved.id), isNull);
+    expect(find.text('Imported heart rate data cleared.'), findsOneWidget);
   });
 }

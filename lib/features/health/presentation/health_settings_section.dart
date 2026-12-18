@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -21,6 +23,11 @@ class HealthSettingsSection extends ConsumerStatefulWidget {
 
 class _HealthSettingsSectionState extends ConsumerState<HealthSettingsSection>
     with WidgetsBindingObserver {
+  bool _syncing = false;
+  int _syncDone = 0;
+  int _syncTotal = 0;
+  String? _syncMessage;
+
   @override
   void initState() {
     super.initState();
@@ -61,6 +68,12 @@ class _HealthSettingsSectionState extends ConsumerState<HealthSettingsSection>
     final title = provider == HealthProviderKind.unsupported
         ? 'Health'
         : provider.label;
+    final canSync =
+        enabled &&
+        readHeartRate &&
+        !_syncing &&
+        state != null &&
+        state.availability.isAvailable;
     final pill = _pillLabel(
       state,
       enabled: enabled,
@@ -91,30 +104,108 @@ class _HealthSettingsSectionState extends ConsumerState<HealthSettingsSection>
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(64, 0, 16, 14),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: () =>
-                        ref.read(healthConnectionProvider.notifier).refresh(),
-                    icon: const Icon(Icons.refresh_rounded, size: 18),
-                    label: const Text('Refresh'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: canSync ? _syncNow : null,
+                      icon: _syncing
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.sync_rounded, size: 18),
+                      label: const Text('Sync now'),
+                    ),
+                    FilledButton.tonalIcon(
+                      onPressed: () => _openSheet(state, enabled),
+                      icon: const Icon(Icons.settings_outlined, size: 18),
+                      label: Text(enabled ? 'Manage' : 'Set up'),
+                    ),
+                  ],
+                ),
+                if (_syncing) ...[
+                  const SizedBox(height: 12),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: LinearProgressIndicator(
+                      minHeight: 6,
+                      value: _syncTotal > 0
+                          ? (_syncDone / _syncTotal).clamp(0.0, 1.0)
+                          : null,
+                    ),
                   ),
-                  FilledButton.tonalIcon(
-                    onPressed: () => _openSheet(state, enabled),
-                    icon: const Icon(Icons.settings_outlined, size: 18),
-                    label: Text(enabled ? 'Manage' : 'Set up'),
+                  const SizedBox(height: 6),
+                  Text(
+                    _syncTotal > 0
+                        ? 'Synced $_syncDone of $_syncTotal workouts'
+                        : 'Checking recent workouts…',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ] else if (_syncMessage != null && enabled) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    _syncMessage!,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
-              ),
+              ],
             ),
           ),
         ],
       ),
     );
+  }
+
+  Future<void> _syncNow() async {
+    if (_syncing) return;
+    setState(() {
+      _syncing = true;
+      _syncDone = 0;
+      _syncTotal = 0;
+      _syncMessage = null;
+    });
+
+    final controller = ref.read(heartRateSyncControllerProvider);
+    try {
+      final processed = await controller.syncNow(
+        onProgress: (done, total) {
+          if (!mounted) return;
+          setState(() {
+            _syncDone = done;
+            _syncTotal = total;
+          });
+        },
+      );
+      if (!mounted) return;
+      final String message;
+      if (processed == 0) {
+        message = 'No workouts need syncing.';
+      } else if (_syncTotal > 0) {
+        message = 'Synced $_syncDone of $_syncTotal workouts.';
+      } else {
+        message = 'Synced $processed workout${processed == 1 ? '' : 's'}.';
+      }
+      setState(() {
+        _syncing = false;
+        _syncMessage = message;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _syncing = false;
+        _syncMessage = "Couldn't sync heart rate right now. Try again.";
+      });
+    }
   }
 
   void _openSheet(HealthConnectionState? state, bool enabled) {

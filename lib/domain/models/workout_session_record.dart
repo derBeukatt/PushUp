@@ -1,4 +1,5 @@
 import '../../features/health/domain/heart_rate_summary.dart';
+import '../../features/health/domain/heart_rate_sync_status.dart';
 import '../models/enums.dart';
 import '../models/local_date.dart';
 
@@ -31,6 +32,7 @@ class WorkoutSessionRecord {
     this.startedAt,
     this.durationSeconds,
     this.heartRate,
+    this.heartRateStatus,
   }) {
     if (repCount < 0) {
       throw ArgumentError.value(
@@ -48,6 +50,10 @@ class WorkoutSessionRecord {
   final DateTime? startedAt;
   final int? durationSeconds;
   final HeartRateSummary? heartRate;
+
+  /// The persisted heart-rate sync state, or `null` when no health row exists
+  /// (for example the integration was off when the workout was saved).
+  final HeartRateSyncStatus? heartRateStatus;
 
   bool get countsTowardProgress {
     return status == WorkoutSessionStatus.completed && repCount > 0;

@@ -113,11 +113,7 @@ class SessionHealthRepository {
     );
   }
 
-  Future<HeartRateSyncEntry?> getEntry(String sessionId) async {
-    final row = await (_db.select(
-      _db.sessionHeartRates,
-    )..where((t) => t.sessionId.equals(sessionId))).getSingleOrNull();
-    if (row == null) return null;
+  HeartRateSyncEntry _entryFromRow(SessionHeartRateRow row) {
     return HeartRateSyncEntry(
       sessionId: row.sessionId,
       windowStart: row.windowStart,
@@ -127,6 +123,38 @@ class SessionHealthRepository {
       nextAttemptAt: row.nextAttemptAt,
       fetchedAt: row.fetchedAt,
       lastError: row.lastError,
+    );
+  }
+
+  Future<HeartRateSyncEntry?> getEntry(String sessionId) async {
+    final row = await (_db.select(
+      _db.sessionHeartRates,
+    )..where((t) => t.sessionId.equals(sessionId))).getSingleOrNull();
+    if (row == null) return null;
+    return _entryFromRow(row);
+  }
+
+  /// Streams the sync state for [sessionId], or `null` when no row exists.
+  Stream<HeartRateSyncEntry?> watchEntry(String sessionId) {
+    final query = _db.select(_db.sessionHeartRates)
+      ..where((t) => t.sessionId.equals(sessionId));
+    return query.watchSingleOrNull().map(
+      (row) => row == null ? null : _entryFromRow(row),
+    );
+  }
+
+  /// Looks up a completed session's window by id, for one-off syncs started
+  /// from the session detail sheet.
+  Future<SavedWorkoutSession?> getSavedSession(String sessionId) async {
+    final row = await (_db.select(
+      _db.workoutSessions,
+    )..where((t) => t.id.equals(sessionId))).getSingleOrNull();
+    if (row == null) return null;
+    return SavedWorkoutSession(
+      id: row.id,
+      startedAt: row.startedAt,
+      endedAt: row.endedAt,
+      repCount: row.repCount,
     );
   }
 
@@ -446,6 +474,7 @@ class SessionHealthRepository {
   }) async {
     final statuses = [
       HeartRateSyncStatus.pending,
+      HeartRateSyncStatus.fetching,
       HeartRateSyncStatus.failed,
       HeartRateSyncStatus.noData,
     ];
@@ -494,6 +523,16 @@ class SessionHealthRepository {
       final samples = await _loadSamples(sessionId);
       return heartRateSummaryFromRow(row, samples: samples);
     });
+  }
+
+  /// Loads the completed summary once (used for the post-workout outcome).
+  Future<HeartRateSummary?> getSummary(String sessionId) async {
+    final row = await (_db.select(
+      _db.sessionHeartRates,
+    )..where((t) => t.sessionId.equals(sessionId))).getSingleOrNull();
+    if (row == null) return null;
+    final samples = await _loadSamples(sessionId);
+    return heartRateSummaryFromRow(row, samples: samples);
   }
 
   Future<List<HeartRateSample>> _loadSamples(String sessionId) async {
