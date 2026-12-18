@@ -95,9 +95,6 @@ tester, and date for each platform.
       with `HEALTH_PERMISSIONS` category) opens the privacy policy screen.
 - [ ] Kill/relaunch app and verify (without missing permission) the initial
       route is normal; verify integration remains off if never enabled.
-- [ ] Confirm schema migration from a previous build preserves sessions, totals,
-      goals, streaks, vacation periods and imported HR data; verify v2→v3
-      migration keeps existing rows and adds export storage.
 
 ## Cross-platform / regression checklist
 

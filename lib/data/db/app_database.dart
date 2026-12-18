@@ -171,7 +171,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 1;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -180,20 +180,6 @@ class AppDatabase extends _$AppDatabase {
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
-    },
-    onUpgrade: (migrator, from, to) async {
-      // Schema migrations are added here as the app evolves. Keeping the
-      // switch explicit makes each upgrade step easy to audit.
-      if (from < 2) {
-        await migrator.createTable(sessionHeartRates);
-        await migrator.createTable(heartRateSamples);
-        await migrator.createIndex(idxSessionHeartRatesStatusNextAttempt);
-        await migrator.createIndex(idxHeartRateSamplesSessionTime);
-      }
-      if (from < 3) {
-        await migrator.createTable(sessionWorkoutExports);
-        await migrator.createIndex(idxSessionWorkoutExportsStatusNextAttempt);
-      }
     },
   );
 }

@@ -1,7 +1,7 @@
 /// Lifecycle of the optional Apple Health / Health Connect workout export for
 /// one saved workout.
 ///
-/// Persisted as the enum name by `SessionWorkoutExports.status` in schema v3.
+/// Persisted as the enum name by `SessionWorkoutExports.status`.
 enum WorkoutExportStatus { pending, written, failed, skipped }
 
 extension WorkoutExportStatusState on WorkoutExportStatus {

@@ -1,6 +1,6 @@
 /// Lifecycle of the heart-rate retrieval for one saved workout.
 ///
-/// Persisted as the enum name by `SessionHeartRates.status` in schema v2.
+/// Persisted as the enum name by `SessionHeartRates.status`.
 enum HeartRateSyncStatus {
   pending,
   fetching,

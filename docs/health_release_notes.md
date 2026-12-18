@@ -37,18 +37,16 @@ Health Connect.
   unavailable.
 - **Web/desktop:** health settings are hidden; the rest of the app is unchanged.
 
-### Upgrade notes
+### First release notes
 
-- Local database migration v1/v2 → v3 is additive. Existing workouts, daily
-  totals, goals, streaks, vacation/sickness periods and any imported heart-rate
-  rows are preserved.
-- No new permissions are requested until you open health setup and continue.
-  Existing users start with the integration off.
+- The local database is created from scratch with all health tables included.
+- No health permissions are requested until you open health setup and continue.
+  The integration starts off.
 
 ## Internal verification status
 
-- Automated unit, repository, migration and widget tests cover the health
-  feature and workout export idempotency.
+- Automated unit, repository and widget tests cover the health feature and
+  workout export idempotency.
 - Physical-device iOS/Android verification has **not** been completed in this
   environment. Complete `docs/health_on_device_checklist.md` on real hardware
   before shipping, and update these notes with the verified build numbers.

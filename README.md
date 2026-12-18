@@ -19,7 +19,7 @@ Milestones 1–6 of the MVP are complete, and voice rep counting is implemented.
 - `go_router` navigation with a persistent bottom-navigation shell
 - Riverpod state-management foundation
 - Drift/SQLite schema for sessions, daily totals, goals, streak state,
-  vacation periods and app settings, with an explicit migration strategy
+  vacation periods and app settings
 - Dashboard, history, workout and settings screen shells
 
 **Milestone 2 — domain logic**
@@ -183,9 +183,8 @@ relevant settings or store page.
 - Reads only samples whose timestamps fall inside the completed workout's
   exact wall-clock window `[startedAt, endedAt]`. Out-of-window, implausible and
   duplicate samples are dropped before aggregation.
-- Data is read on-device and stored only in the local database (schema v2
-  heart-rate tables). Nothing is uploaded. Heart rate never changes rep counts,
-  goals or streaks.
+- Data is read on-device and stored only in the local database. Nothing is
+  uploaded. Heart rate never changes rep counts, goals or streaks.
 - Workouts completed while the integration is off are not fetched
   automatically; use **Sync past workouts** to backfill up to 30 days.
 - Transient retries use a 1m / 5m / 15m / 1h / 6h / 24h backoff; no-data is
@@ -231,8 +230,6 @@ relevant settings or store page.
   export), and deployment target 15.0. HealthKit read authorization cannot be
   inferred from the permission sheet; the connection test and first successful
   read confirm it.
-- The migration from schema v1/v2 to v3 is additive: existing sessions, totals,
-  goals, streaks, vacation periods and imported heart-rate rows are preserved.
 - Physical-device verification on iOS and Android is still required before
   release. See [docs/health_on_device_checklist.md](docs/health_on_device_checklist.md),
   [docs/health_release_notes.md](docs/health_release_notes.md), and
